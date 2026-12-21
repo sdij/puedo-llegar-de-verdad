@@ -1,0 +1,130 @@
+name: Actualizar datos abiertos
+on:
+  schedule:
+    - cron: "15 5 * * *"    # Transporte diario 05:15 UTC
+    - cron: "30 5 * * 1"    # Salud semanal, lunes 05:30 UTC
+    - cron: "45 5 2 * *"    # Cuidados mensual, día 2 05:45 UTC
+  workflow_dispatch:
+    inputs:
+      layer:
+        description: Capa a comprobar
+        type: choice
+        options: [transporte, salud, cuidados]
+        default: transporte
+      candidate_dir:
+        description: "Opcional: carpeta del repo con JSON candidato ya extraído (p. ej. candidatos/transporte)"
+        type: string
+        required: false
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: actualizar-datos
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      promoted: ${{ steps.result.outputs.promoted }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Elegir capa según programación
+        id: layer
+        env:
+          INPUT_LAYER: ${{ inputs.layer }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ -n "$INPUT_LAYER" ]; then echo "layer=$INPUT_LAYER" >> "$GITHUB_OUTPUT";
+          elif [ "$SCHEDULE" = "30 5 * * 1" ]; then echo "layer=salud" >> "$GITHUB_OUTPUT";
+          elif [ "$SCHEDULE" = "45 5 2 * *" ]; then echo "layer=cuidados" >> "$GITHUB_OUTPUT";
+          else echo "layer=transporte" >> "$GITHUB_OUTPUT"; fi
+      - run: npm test
+      - name: Comprobar fuente oficial (sin promover si hay cuarentena o fallo)
+        id: check
+        env:
+          LAYER: ${{ steps.layer.outputs.layer }}
+          CANDIDATE_DIR: ${{ inputs.candidate_dir }}
+        run: |
+          set +e
+          if [ -n "$CANDIDATE_DIR" ]; then
+            node scripts/update.mjs "$LAYER" --candidate "$CANDIDATE_DIR" --report update-report.json | tee update.log
+          else
+            node scripts/update.mjs "$LAYER" --report update-report.json | tee update.log
+          fi
+          echo "exit_code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Leer resultado
+        id: result
+        run: |
+          outcome=$(jq -r '.outcome // "unknown"' update-report.json)
+          promoted=$(jq -r '.promoted // false' update-report.json)
+          quarantined=$(jq -r '.quarantined // false' update-report.json)
+          failures=$(jq -r '.failures | length' update-report.json)
+          echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+          echo "promoted=$promoted" >> "$GITHUB_OUTPUT"
+          echo "quarantined=$quarantined" >> "$GITHUB_OUTPUT"
+          echo "failures=$failures" >> "$GITHUB_OUTPUT"
+          { echo "### Actualización ${{ steps.layer.outputs.layer }}"; echo "- Resultado: \`$outcome\`"; echo "- Promovido: $promoted · Cuarentena: $quarantined · Fallos de fuente: $failures"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar informe como artefacto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-${{ steps.layer.outputs.layer }}-${{ github.run_id }}
+          path: |
+            update-report.json
+            update.log
+            data/quarantine/
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Validar y commitear solo datos promovidos válidos no normativos
+        if: steps.result.outputs.promoted == 'true'
+        env:
+          LAYER: ${{ steps.layer.outputs.layer }}
+        run: |
+          npm test
+          npm run build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/current data/state.json data/changelog.json
+          if git diff --cached --quiet; then echo "Sin cambios que commitear"; exit 0; fi
+          # [skip ci] evita que este commit dispare deploy.yml otra vez; el despliegue
+          # lo hace el job deploy de este mismo workflow, una sola vez.
+          git commit -m "Datos: actualización validada de $LAYER [skip ci]"
+          git push origin HEAD:main
+      - name: "No promover: revertir marcas locales y abrir/actualizar issue"
+        if: steps.result.outputs.quarantined == 'true' || steps.result.outputs.failures != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAYER: ${{ steps.layer.outputs.layer }}
+          OUTCOME: ${{ steps.result.outputs.outcome }}
+        run: |
+          # La última versión buena sigue publicada: no se commitea manifest stale,
+          # estado ni cuarentena. El detalle queda en el artefacto y en la issue.
+          git checkout -- data/current data/state.json data/changelog.json 2>/dev/null || true
+          title="Datos $LAYER: revisión pendiente ($OUTCOME)"
+          reason=$(jq -r '.reason // "Sin detalle"' update-report.json)
+          body=$(printf 'La comprobación automática de **%s** no ha promovido datos.\n\n- Resultado: `%s`\n- Motivo: %s\n- Ejecución: %s\n\nLa web sigue sirviendo la última versión verificada. Revisa el artefacto `informe-%s-%s` (update-report.json) y, si procede, prepara un JSON candidato y relanza este workflow con `candidate_dir`. Los cambios normativos de Cuidados requieren revisión humana antes de aplicarse.\n' "$LAYER" "$OUTCOME" "$reason" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$LAYER" "$GITHUB_RUN_ID")
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+  deploy:
+    needs: update
+    if: needs.update.outputs.promoted == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ref: main
