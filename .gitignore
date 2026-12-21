@@ -1,0 +1,9 @@
+node_modules/
+data/quarantine/
+data/changelog.json
+data/.current.tmp/
+data/current.new/
+data/current.old/
+.env
+dist/
+update-report.json

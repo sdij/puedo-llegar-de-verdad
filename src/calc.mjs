@@ -1,0 +1,151 @@
+// Motor de cálculo compartido (navegador y tests). Sin dependencias.
+// Los datos vienen de data/current/*.json, extraídos de la beta verificada
+// el 21-12-2026. Este módulo no inventa horarios: cuando no hay expedición
+// concreta verificada, devuelve estimación marcada con ≈.
+export const fmt = (min) => `${Math.floor(min / 60) % 24}:${String(Math.round(min % 60)).padStart(2, "0")}`;
+export const parseTime = (s) => { const [h, m] = String(s).split(":").map(Number); return h * 60 + m; };
+export const dur = (min) => min < 60 ? `${Math.round(min)} min` : `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, "0")} min`;
+
+function travelTemplate(t, origin, hospital) {
+  if (origin === "cerceda" && t.cercedaHospitalTravel[hospital]) {
+    const u = t.cercedaHospitalTravel[hospital];
+    return { route: u.route, oneWayMin: u.oneWayMin, oneWayRange: u.oneWayRange, transfers: u.transfers,
+      criticalGapMin: u.criticalGapMin, criticalText: u.criticalText, arrivalStop: u.arrivalStop,
+      walkMin: u.walkMin, status: u.status, uncertaintyDays: u.uncertaintyDays ?? 0,
+      firstArrivalText: u.firstArrivalText, lastReturnText: u.lastReturnText, forTenText: u.forTenText };
+  }
+  const g = t.gatewayTravel[origin] ?? {};
+  const directKey = hospital === "villalba" ? "villalba" : hospital === "escorial" ? "escorial"
+    : hospital === "puerta-hierro" ? "puerta" : null;
+  const options = [];
+  if (directKey && g[directKey]) options.push({ ...g[directKey], gap: 45, uncertainty: 0.5 });
+  for (const gw of ["moncloa", "plaza"]) {
+    const leg = g[gw]; const onward = t.onwardTravel[gw]?.[hospital];
+    if (leg && onward) options.push({ min: leg.min + onward.min,
+      transfers: leg.transfers + onward.transfers + (leg.transfers > 0 && onward.transfers > 0 ? -1 : 0),
+      route: `${leg.route} + ${onward.route}`, gap: onward.gap, uncertainty: onward.uncertainty + 0.5 });
+  }
+  options.sort((a, b) => a.min - b.min);
+  const best = options[0] ?? { min: 150, transfers: 3, route: "Ruta por verificar", gap: 60, uncertainty: 1 };
+  const oneWay = Math.max(10, best.min);
+  return { route: best.route, oneWayMin: oneWay, oneWayRange: [Math.round(oneWay * 0.9), Math.round(oneWay * 1.15)],
+    transfers: best.transfers, criticalGapMin: best.gap ?? 45,
+    criticalText: "El enlace o la frecuencia del tramo principal manda; confirma en CRTM.",
+    arrivalStop: "Parada del hospital (verifica la exacta en CRTM)", walkMin: 5,
+    status: oneWay > 120 || best.transfers >= 3 ? "verificado-poco-razonable" : "verificado",
+    uncertaintyDays: best.uncertainty ?? 0.5, firstArrivalText: "Por verificar en CRTM",
+    lastReturnText: "Por verificar en CRTM", forTenText: "" };
+}
+
+function knownDepartures(t, origin, destination, dayType, season) {
+  // Expediciones concretas verificadas en la beta para los corredores clave.
+  if (origin === "cerceda" && (destination === "fjd" || destination === "clinico" || destination === "moncloa")) {
+    const key = dayType === "laborable" ? `laborable:${season}` : dayType;
+    const walk = destination === "moncloa" ? 0 : 7;
+    const a = (t.schedules.cercedaMoncloa672[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + 58 + walk }));
+    const b = (t.schedules.cercedaMoncloa672A[key] ?? []).map((dep) => ({ line: "672A", dep, arr: dep + 58 + walk }));
+    return [...a, ...b].sort((x, y) => x.dep - y.dep);
+  }
+  if (origin === "colmenar-viejo" && (destination === "la-paz" || destination === "plaza-castilla")) {
+    const table = t.schedules.matrixLines["726H2"]?.[dayType === "laborable" ? "laborable" : "finde"] ?? "";
+    return table.split(";").map((row) => row.split(",")).filter((c) => c[1] && c[1] !== "-" && c[0] !== "-")
+      .map((c) => ({ line: "726", dep: parseTime(c[1]), arr: parseTime(c[0]) - (destination === "la-paz" ? 6 : 0) }))
+      .sort((x, y) => x.dep - y.dep);
+  }
+  return null;
+}
+
+export function planTransport(data, { origin = "cerceda", destination, dayType = "laborable",
+  arriveBy = "10:00", durationMin = 60, marginMin = 15, season = "oct-jun" } = {}) {
+  const t = data.transporte;
+  const isHospital = Boolean(data.salud.hospitals[destination]);
+  const tpl = isHospital ? travelTemplate(t, origin, destination)
+    : { route: t.originLines[origin]?.[destination] ?? "Ruta por verificar",
+        oneWayMin: 60, oneWayRange: [50, 75], transfers: 0, criticalGapMin: 45,
+        criticalText: "Confirma frecuencia y última vuelta en CRTM.",
+        arrivalStop: t.interchanges[destination]?.detail ?? destination, walkMin: 0,
+        status: "verificado", uncertaintyDays: 0.5, lastReturnText: "Por verificar en CRTM" };
+  const target = parseTime(arriveBy);
+  const deps = knownDepartures(t, origin, destination, dayType, season);
+  let recommended = null, exact = false;
+  if (deps?.length) {
+    const ok = deps.filter((d) => d.arr <= target - marginMin);
+    recommended = ok[ok.length - 1] ?? null; exact = Boolean(recommended);
+    // Si un directo (672A) sale casi a la vez que la última opción, se prefiere:
+    // menos paradas y más colchón, como recomendaba la beta verificada.
+    const direct = ok.filter((d) => /A$/.test(d.line) && recommended && recommended.dep - d.dep <= 10);
+    if (direct.length) recommended = direct[direct.length - 1];
+    if (!recommended) recommended = deps[0];
+  }
+  if (!recommended) {
+    const dep = target - marginMin - tpl.oneWayMin;
+    recommended = { line: tpl.route.split(" ")[0], dep, arr: dep + tpl.oneWayMin };
+  }
+  const end = target + durationMin;
+  const firstReturnDep = end + (tpl.walkMin ?? 0);
+  const poco = tpl.oneWayMin > 120 || tpl.transfers >= 3 || tpl.status === "verificado-poco-razonable";
+  const weekendUnverified = dayType !== "laborable" && !deps?.length;
+  return {
+    origin, destination, dayType, exact,
+    verdict: recommended.arr > target ? "no-llegas" : weekendUnverified ? "por-verificar" : "llegas-y-vuelves",
+    headline: recommended.arr > target
+      ? `No llegas a las ${arriveBy}: la primera llegada estimada es ≈${fmt(recommended.arr)}`
+      : `Sal a las ${exact ? "" : "≈"}${fmt(recommended.dep)} (${recommended.line}) y llegas ≈${fmt(recommended.arr)}`,
+    route: tpl.route, oneWayMin: tpl.oneWayMin, oneWayRange: tpl.oneWayRange,
+    transfers: tpl.transfers, arrivalStop: tpl.arrivalStop, walkMin: tpl.walkMin,
+    criticalText: tpl.criticalText, pocoRazonable: poco,
+    recommended: { line: recommended.line, dep: fmt(recommended.dep), arr: fmt(recommended.arr) },
+    firstReturn: { dep: fmt(firstReturnDep), arr: fmt(firstReturnDep + tpl.oneWayMin), estimated: true },
+    lastReturnText: tpl.lastReturnText ?? "Por verificar en CRTM",
+    risk: tpl.criticalGapMin >= 60 ? "alto" : tpl.criticalGapMin >= 35 ? "medio" : "bajo",
+    warnings: [
+      "Sin tiempo real en interurbanos: confirma en crtm.es antes de viajar.",
+      ...(weekendUnverified ? ["Horario de fin de semana por verificar: estimación ≈, sin veredicto firme."] : []),
+      ...(poco ? ["Verificado, pero poco razonable: más de ~2 h por trayecto o 3+ transbordos."] : []),
+      "24 y 31 de diciembre: no uses el horario laborable como garantía; 25 de diciembre y 1 de enero, usa domingo/festivo con cautela.",
+    ],
+  };
+}
+
+const WEIGHTS = { espera: { perHour: 0.8, perTransfer: 0.75, gapFactor: 0.5, longFactor: 0.5 },
+  equilibrio: { perHour: 2, perTransfer: 2, gapFactor: 1, longFactor: 1 },
+  viaje: { perHour: 3.5, perTransfer: 3, gapFactor: 2, longFactor: 2 } };
+
+export function rankHealth(data, { origin = "cerceda", healthCase = "traumatologia", preference = "equilibrio" } = {}) {
+  const w = WEIGHTS[preference] ?? WEIGHTS.equilibrio;
+  const gapLoad = (g) => (g <= 15 ? 0 : g <= 30 ? 1 : g <= 45 ? 1.75 : g <= 60 ? 2.5 : 4) * w.gapFactor;
+  const longLoad = (m) => (m > 120 ? 6 : m > 105 ? 3 : 0) * w.longFactor;
+  return data.salud.waits.filter((r) => r.healthCase === healthCase).map((r) => {
+    const tpl = travelTemplate(data.transporte, origin, r.hospital);
+    const load = tpl.oneWayMin * 2 / 60 * w.perHour + tpl.transfers * w.perTransfer
+      + gapLoad(tpl.criticalGapMin) + longLoad(tpl.oneWayMin) + (tpl.uncertaintyDays ?? 0);
+    return { hospital: r.hospital, hospitalName: data.salud.hospitals[r.hospital]?.name ?? r.hospital,
+      patients: r.patients, meanWaitDays: r.meanWaitDays, oneWayMin: tpl.oneWayMin,
+      transfers: tpl.transfers, route: tpl.route, status: tpl.status,
+      travelLoadDays: Math.round(load * 10) / 10,
+      score: Math.round((r.meanWaitDays + load) * 10) / 10 };
+  }).sort((a, b) => a.score - b.score);
+}
+
+export function carePlan(data, { origin = "cerceda", phase = "sin-solicitar", grade = "desconocido",
+  livesAlone = true, preference = "no-sabe" } = {}) {
+  const care = data.transporte.origins[origin]?.care ?? {};
+  const steps = [];
+  if (phase === "sin-solicitar") {
+    steps.push(`Pide cita en ${care.entity ?? "servicios sociales de tu municipio"} y solicita el reconocimiento de dependencia (trámite S13 en la sede de la Comunidad de Madrid).`);
+    if (livesAlone) steps.push("Pide también teleasistencia desde el primer día: no esperes a la resolución completa.");
+    steps.push("Prepara DNI, certificado de empadronamiento, informe de salud e IBAN; guarda copia de todo lo presentado.");
+  } else if (phase === "solicitado") {
+    steps.push("Anota la fecha de solicitud: el plazo legal es de 3 meses desde noviembre de 2026. Si se supera, presenta escrito de impulso por registro y guarda justificante.");
+    steps.push(`Pregunta en ${care.entity ?? "servicios sociales"} por el estado del informe social y la visita de valoración.`);
+  } else {
+    steps.push("Con grado reconocido, revisa el PIA: servicio o prestación concedida, lista de acceso y coste neto tras copago.");
+    steps.push("Si la situación empeora, pide revisión de grado sin esperar a la revisión ordinaria.");
+  }
+  return { entity: care.entity, detail: care.detail, phone: care.phone, url: care.url,
+    phase, grade, livesAlone, preference, steps,
+    waitingLists: data.cuidados.waitingLists, amounts: data.cuidados.amounts,
+    centers: data.cuidados.centers,
+    warnings: ["No promete grado ni plaza. Las plazas libres no constan en abierto.",
+      "Cuantías y copagos: orientativos según guía oficial; el importe final depende de la capacidad económica."] };
+}

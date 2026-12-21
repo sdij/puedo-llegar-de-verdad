@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "licenseNotes": "Reutilización con atribución a la fuente oficial; comprobar licencia vigente en cada portal antes de publicar. CRTM: licencia personalizada enlazada desde datos.comunidad.madrid. Comunidad de Madrid: citar organismo, fecha de corte y enlace a la fuente.",
+  "sources": [
+    {
+      "id": "crtm-gtfs",
+      "layer": "transporte",
+      "cadence": "daily",
+      "kind": "detector",
+      "url": "https://datos.comunidad.madrid/dataset/red_de_autobuses_interurbanos_horarios_topologia",
+      "landing": "https://datos.crtm.es",
+      "license": "https://www.crtm.es/licencia-de-uso",
+      "notes": "GTFS parcial conocido: no sustituye a los PDF sin validación de cobertura por línea."
+    },
+    {
+      "id": "crtm-pdfs",
+      "layer": "transporte",
+      "cadence": "daily",
+      "kind": "detector",
+      "urlTemplate": "https://www.crtm.es/datos_lineas/horarios/{id}.pdf",
+      "notes": "Hashes iniciales en data/current/transporte.json > pdfSources (18 PDF verificados el 21-12-2026). El resto de líneas se detecta por la página de datos abiertos."
+    },
+    {
+      "id": "salud-listas",
+      "layer": "salud",
+      "cadence": "weekly",
+      "kind": "detector",
+      "url": "https://www.comunidad.madrid/salud/lista-espera-sanitaria",
+      "also": [
+        "https://www.comunidad.madrid/salud/lista-espera-consultas-externas",
+        "https://www.comunidad.madrid/salud/lista-espera-pruebas-diagnosticas-terapeuticas",
+        "https://www.comunidad.madrid/salud/lista-espera-quirurgica"
+      ],
+      "notes": "Sin API estable localizada para el detalle por hospital/especialidad: detector de cambio + extracción asistida a JSON candidato."
+    },
+    {
+      "id": "cuidados-listas",
+      "layer": "cuidados",
+      "cadence": "monthly",
+      "kind": "detector",
+      "url": "https://www.comunidad.madrid/asuntos-sociales/lista-espera-servicios-prestaciones-atencion-dependencia",
+      "also": [
+        "https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia",
+        "https://sede.comunidad.madrid/prestacion-social/reconocimiento-dependencia"
+      ],
+      "normative": true,
+      "notes": "Listas: candidato validable. Cuantías/copagos/plazos/derechos: cuarentena normativa, revisión humana."
+    }
+  ]
+}

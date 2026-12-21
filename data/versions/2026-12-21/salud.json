@@ -1,0 +1,679 @@
+{
+  "meta": {
+    "dataDate": "2026-11-30",
+    "cut": "noviembre de 2026",
+    "checkedOn": "21 de diciembre de 2026",
+    "source": "Comunidad de Madrid / SERMAS, listas de espera",
+    "stale": false
+  },
+  "cases": {
+    "traumatologia": {
+      "type": "consulta",
+      "name": "Primera consulta de Traumatología",
+      "guarantee180": false
+    },
+    "ginecologia": {
+      "type": "consulta",
+      "name": "Primera consulta de Ginecología",
+      "guarantee180": false
+    },
+    "oftalmologia": {
+      "type": "consulta",
+      "name": "Primera consulta de Oftalmología",
+      "guarantee180": false
+    },
+    "resonancia": {
+      "type": "prueba",
+      "name": "Resonancia magnética",
+      "guarantee180": false
+    },
+    "ecografia": {
+      "type": "prueba",
+      "name": "Ecografía",
+      "guarantee180": false
+    },
+    "cataratas": {
+      "type": "cirugia",
+      "name": "Operación de cataratas",
+      "guarantee180": true
+    },
+    "protesis-cadera": {
+      "type": "cirugia",
+      "name": "Prótesis de cadera",
+      "guarantee180": true
+    },
+    "protesis-rodilla": {
+      "type": "cirugia",
+      "name": "Prótesis de rodilla",
+      "guarantee180": true
+    }
+  },
+  "hospitals": {
+    "villalba": {
+      "name": "Hospital Universitario General de Villalba",
+      "travelVerified": true
+    },
+    "escorial": {
+      "name": "Hospital Universitario El Escorial",
+      "travelVerified": true
+    },
+    "puerta-hierro": {
+      "name": "Hospital Universitario Puerta de Hierro Majadahonda",
+      "travelVerified": true
+    },
+    "infanta-sofia": {
+      "name": "Hospital Universitario Infanta Sofía",
+      "travelVerified": true
+    },
+    "la-paz": {
+      "name": "Hospital Universitario La Paz",
+      "travelVerified": true
+    },
+    "clinico": {
+      "name": "Hospital Clínico San Carlos",
+      "travelVerified": true
+    },
+    "fjd": {
+      "name": "Hospital Universitario Fundación Jiménez Díaz",
+      "travelVerified": true
+    },
+    "ramon-y-cajal": {
+      "name": "Hospital Universitario Ramón y Cajal",
+      "travelVerified": true
+    },
+    "maranon": {
+      "name": "Hospital General Universitario Gregorio Marañón",
+      "travelVerified": true
+    },
+    "infanta-elena": {
+      "name": "Hospital Universitario Infanta Elena",
+      "travelVerified": true
+    },
+    "rey-juan-carlos": {
+      "name": "Hospital Universitario Rey Juan Carlos",
+      "travelVerified": true
+    },
+    "torrejon": {
+      "name": "Hospital Universitario de Torrejón",
+      "travelVerified": true
+    }
+  },
+  "waits": [
+    {
+      "healthCase": "traumatologia",
+      "hospital": "infanta-elena",
+      "patients": 762,
+      "meanWaitDays": 9.01
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "villalba",
+      "patients": 2147,
+      "meanWaitDays": 19.77
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "fjd",
+      "patients": 2345,
+      "meanWaitDays": 21.91
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "rey-juan-carlos",
+      "patients": 2687,
+      "meanWaitDays": 23
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "escorial",
+      "patients": 1489,
+      "meanWaitDays": 25.36
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "maranon",
+      "patients": 2813,
+      "meanWaitDays": 31.8
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "torrejon",
+      "patients": 2820,
+      "meanWaitDays": 34.06
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "puerta-hierro",
+      "patients": 4824,
+      "meanWaitDays": 104.55
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "infanta-sofia",
+      "patients": 5157,
+      "meanWaitDays": 106.95
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "clinico",
+      "patients": 5991,
+      "meanWaitDays": 107.93
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "la-paz",
+      "patients": 9321,
+      "meanWaitDays": 124.27
+    },
+    {
+      "healthCase": "traumatologia",
+      "hospital": "ramon-y-cajal",
+      "patients": 7968,
+      "meanWaitDays": 125.95
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "puerta-hierro",
+      "patients": 3214,
+      "meanWaitDays": 21.4
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "villalba",
+      "patients": 727,
+      "meanWaitDays": 21.68
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "infanta-elena",
+      "patients": 714,
+      "meanWaitDays": 23.33
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "fjd",
+      "patients": 1463,
+      "meanWaitDays": 25.06
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "rey-juan-carlos",
+      "patients": 2230,
+      "meanWaitDays": 36.75
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "torrejon",
+      "patients": 2734,
+      "meanWaitDays": 49.25
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "escorial",
+      "patients": 1029,
+      "meanWaitDays": 53.23
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "infanta-sofia",
+      "patients": 2823,
+      "meanWaitDays": 63.26
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "maranon",
+      "patients": 3042,
+      "meanWaitDays": 69.14
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "clinico",
+      "patients": 4512,
+      "meanWaitDays": 72.91
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "la-paz",
+      "patients": 6861,
+      "meanWaitDays": 107.79
+    },
+    {
+      "healthCase": "ginecologia",
+      "hospital": "ramon-y-cajal",
+      "patients": 3409,
+      "meanWaitDays": 134.61
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "rey-juan-carlos",
+      "patients": 2055,
+      "meanWaitDays": 18.52
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "fjd",
+      "patients": 2074,
+      "meanWaitDays": 19.73
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "villalba",
+      "patients": 1004,
+      "meanWaitDays": 24.92
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "maranon",
+      "patients": 2742,
+      "meanWaitDays": 31.81
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "infanta-elena",
+      "patients": 1311,
+      "meanWaitDays": 32.66
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "ramon-y-cajal",
+      "patients": 3898,
+      "meanWaitDays": 40.29
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "puerta-hierro",
+      "patients": 4092,
+      "meanWaitDays": 45.69
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "escorial",
+      "patients": 1286,
+      "meanWaitDays": 45.95
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "torrejon",
+      "patients": 1854,
+      "meanWaitDays": 47.35
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "la-paz",
+      "patients": 4830,
+      "meanWaitDays": 74.28
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "clinico",
+      "patients": 4161,
+      "meanWaitDays": 76.25
+    },
+    {
+      "healthCase": "oftalmologia",
+      "hospital": "infanta-sofia",
+      "patients": 5210,
+      "meanWaitDays": 107.7
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "villalba",
+      "patients": 111,
+      "meanWaitDays": 4.95
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "fjd",
+      "patients": 727,
+      "meanWaitDays": 10.02
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "infanta-elena",
+      "patients": 190,
+      "meanWaitDays": 12.03
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "rey-juan-carlos",
+      "patients": 571,
+      "meanWaitDays": 17.98
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "escorial",
+      "patients": 152,
+      "meanWaitDays": 19.21
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "clinico",
+      "patients": 906,
+      "meanWaitDays": 23.8
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "torrejon",
+      "patients": 407,
+      "meanWaitDays": 51.52
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "la-paz",
+      "patients": 1329,
+      "meanWaitDays": 60.03
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "infanta-sofia",
+      "patients": 596,
+      "meanWaitDays": 69.22
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "puerta-hierro",
+      "patients": 964,
+      "meanWaitDays": 71.94
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "maranon",
+      "patients": 1512,
+      "meanWaitDays": 77.52
+    },
+    {
+      "healthCase": "cataratas",
+      "hospital": "ramon-y-cajal",
+      "patients": 1842,
+      "meanWaitDays": 86.08
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "rey-juan-carlos",
+      "patients": 40,
+      "meanWaitDays": 6.68
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "villalba",
+      "patients": 35,
+      "meanWaitDays": 15.28
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "fjd",
+      "patients": 127,
+      "meanWaitDays": 27.79
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "infanta-elena",
+      "patients": 20,
+      "meanWaitDays": 30.15
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "torrejon",
+      "patients": 33,
+      "meanWaitDays": 41.82
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "escorial",
+      "patients": 15,
+      "meanWaitDays": 44.27
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "infanta-sofia",
+      "patients": 38,
+      "meanWaitDays": 56.74
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "clinico",
+      "patients": 96,
+      "meanWaitDays": 56.87
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "la-paz",
+      "patients": 159,
+      "meanWaitDays": 69.05
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "maranon",
+      "patients": 164,
+      "meanWaitDays": 102.52
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "ramon-y-cajal",
+      "patients": 175,
+      "meanWaitDays": 107.83
+    },
+    {
+      "healthCase": "protesis-cadera",
+      "hospital": "puerta-hierro",
+      "patients": 168,
+      "meanWaitDays": 139.75
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "rey-juan-carlos",
+      "patients": 53,
+      "meanWaitDays": 11.29
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "villalba",
+      "patients": 62,
+      "meanWaitDays": 23.02
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "fjd",
+      "patients": 152,
+      "meanWaitDays": 31.9
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "torrejon",
+      "patients": 52,
+      "meanWaitDays": 32.08
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "infanta-elena",
+      "patients": 47,
+      "meanWaitDays": 36.9
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "escorial",
+      "patients": 49,
+      "meanWaitDays": 38.5
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "infanta-sofia",
+      "patients": 77,
+      "meanWaitDays": 74.53
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "clinico",
+      "patients": 205,
+      "meanWaitDays": 75.13
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "la-paz",
+      "patients": 265,
+      "meanWaitDays": 77.12
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "ramon-y-cajal",
+      "patients": 369,
+      "meanWaitDays": 105.17
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "maranon",
+      "patients": 367,
+      "meanWaitDays": 116.17
+    },
+    {
+      "healthCase": "protesis-rodilla",
+      "hospital": "puerta-hierro",
+      "patients": 258,
+      "meanWaitDays": 141.44
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "escorial",
+      "patients": 90,
+      "meanWaitDays": 3.76
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "torrejon",
+      "patients": 1189,
+      "meanWaitDays": 13.93
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "puerta-hierro",
+      "patients": 72,
+      "meanWaitDays": 21.57
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "villalba",
+      "patients": 758,
+      "meanWaitDays": 22.18
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "clinico",
+      "patients": 348,
+      "meanWaitDays": 23.71
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "rey-juan-carlos",
+      "patients": 4761,
+      "meanWaitDays": 29.72
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "fjd",
+      "patients": 7544,
+      "meanWaitDays": 35.99
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "infanta-sofia",
+      "patients": 1907,
+      "meanWaitDays": 36.5
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "infanta-elena",
+      "patients": 655,
+      "meanWaitDays": 36.52
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "maranon",
+      "patients": 1107,
+      "meanWaitDays": 50.91
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "la-paz",
+      "patients": 150,
+      "meanWaitDays": 55.61
+    },
+    {
+      "healthCase": "resonancia",
+      "hospital": "ramon-y-cajal",
+      "patients": 1430,
+      "meanWaitDays": 127.15
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "torrejon",
+      "patients": 265,
+      "meanWaitDays": 11.26
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "rey-juan-carlos",
+      "patients": 1548,
+      "meanWaitDays": 13.51
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "fjd",
+      "patients": 1786,
+      "meanWaitDays": 13.52
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "infanta-elena",
+      "patients": 1176,
+      "meanWaitDays": 14.06
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "clinico",
+      "patients": 2267,
+      "meanWaitDays": 19.05
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "ramon-y-cajal",
+      "patients": 5047,
+      "meanWaitDays": 23.79
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "villalba",
+      "patients": 2226,
+      "meanWaitDays": 29.8
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "maranon",
+      "patients": 2788,
+      "meanWaitDays": 37.09
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "puerta-hierro",
+      "patients": 1868,
+      "meanWaitDays": 46.4
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "la-paz",
+      "patients": 2571,
+      "meanWaitDays": 55.28
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "infanta-sofia",
+      "patients": 3789,
+      "meanWaitDays": 68.61
+    },
+    {
+      "healthCase": "ecografia",
+      "hospital": "escorial",
+      "patients": 1757,
+      "meanWaitDays": 76.21
+    }
+  ]
+}

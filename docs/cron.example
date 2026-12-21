@@ -1,0 +1,5 @@
+# Ejemplo cron en un VPS (hora de Madrid según TZ del servidor)
+TZ=Europe/Madrid
+15 6 * * *  cd /opt/puedo-llegar && /usr/bin/node scripts/update.mjs transporte >> /var/log/puedo-llegar.log 2>&1
+30 6 * * 1  cd /opt/puedo-llegar && /usr/bin/node scripts/update.mjs salud >> /var/log/puedo-llegar.log 2>&1
+45 6 2 * *  cd /opt/puedo-llegar && /usr/bin/node scripts/update.mjs cuidados >> /var/log/puedo-llegar.log 2>&1

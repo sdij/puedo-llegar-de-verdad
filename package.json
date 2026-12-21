@@ -1,0 +1,20 @@
+{
+  "name": "puedo-llegar-de-verdad",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Beta Sierra Noroeste: Transporte, Salud y Cuidados con datos abiertos versionados y pipeline de actualización.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "validate": "node scripts/validate.mjs",
+    "update:transporte": "node scripts/update.mjs transporte",
+    "update:salud": "node scripts/update.mjs salud",
+    "update:cuidados": "node scripts/update.mjs cuidados",
+    "build": "node scripts/build.mjs",
+    "preview": "node server.mjs"
+  }
+}

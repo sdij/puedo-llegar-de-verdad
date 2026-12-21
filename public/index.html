@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Beta Sierra Noroeste de Madrid: llegar en transporte público a tu hospital y volver, comparar la espera sanitaria y orientarte en dependencia. Sin registro y sin guardar datos.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>¿Puedo llegar de verdad? Beta Sierra Noroeste</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>¿Puedo llegar de verdad?</h1>
+  <p class="sub">Piloto Sierra Noroeste de Madrid · Transporte, Salud y Cuidados · Sin registro, sin guardar datos</p>
+  <div id="freshness" class="banner" role="status">Cargando fechas de los datos…</div>
+</header>
+<nav aria-label="Capas">
+  <button data-tab="transporte" class="tab active">Transporte</button>
+  <button data-tab="salud" class="tab">Salud</button>
+  <button data-tab="cuidados" class="tab">Cuidados</button>
+</nav>
+<main>
+  <section id="tab-transporte">
+    <label>Desde <select id="t-origin"></select></label>
+    <label>Destino <select id="t-dest"></select></label>
+    <label>Día <select id="t-day"><option value="laborable">Laborable</option>
+      <option value="sabado">Sábado</option><option value="domingo">Domingo / festivo</option></select></label>
+    <label>Hora a la que debes estar <input id="t-time" type="time" value="10:00"></label>
+    <label>Duración de la cita (min) <input id="t-dur" type="number" value="60" min="5" step="5"></label>
+    <label>Margen (min) <input id="t-margin" type="number" value="15" min="0" step="5"></label>
+    <button id="t-go" class="primary">¿Puedo llegar y volver?</button>
+    <div id="t-out" class="out" aria-live="polite"></div>
+  </section>
+  <section id="tab-salud" hidden>
+    <label>Desde <select id="s-origin"></select></label>
+    <label>Caso <select id="s-case"></select></label>
+    <label>Preferencia <select id="s-pref"><option value="equilibrio">Equilibrio espera + viaje</option>
+      <option value="espera">Priorizar menor espera</option><option value="viaje">Priorizar viaje corto</option></select></label>
+    <button id="s-go" class="primary">Comparar hospitales</button>
+    <div id="s-out" class="out" aria-live="polite"></div>
+    <p class="note">La demora media describe a quienes ya esperaban a fecha de corte; no predice tu fecha.
+    La prioridad clínica manda. Garantía estatal de 180 días solo para cirugía cardíaca valvular/coronaria,
+    cataratas y prótesis de cadera y rodilla. No introduzcas DNI, tarjeta sanitaria ni diagnóstico.</p>
+  </section>
+  <section id="tab-cuidados" hidden>
+    <label>Municipio de empadronamiento <select id="c-origin"></select></label>
+    <label>Fase <select id="c-phase"><option value="sin-solicitar">Aún no solicitado</option>
+      <option value="solicitado">Solicitado, esperando</option>
+      <option value="valorado">Valorado / con PIA</option></select></label>
+    <label>Grado <select id="c-grade"><option value="desconocido">No lo sé</option>
+      <option>I</option><option>II</option><option>III</option><option>III+</option></select></label>
+    <label class="check"><input id="c-alone" type="checkbox" checked> Vive sola</label>
+    <button id="c-go" class="primary">Qué hacer esta semana</button>
+    <div id="c-out" class="out" aria-live="polite"></div>
+  </section>
+</main>
+<footer>
+  <p>Beta: no sustituye a CRTM, SERMAS ni servicios sociales. Confirma horarios en crtm.es antes de viajar.
+  Sin tiempo real en interurbanos; las horas con ≈ son estimadas.</p>
+  <p id="sources"></p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
