@@ -1,0 +1,221 @@
+// Lógica pura y ejecutable del pipeline de actualización, sin depender de la CLI.
+import { createHash } from "node:crypto";
+import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+
+export const VALID_LAYERS = ["transporte", "salud", "cuidados"];
+
+export function classifyOutcome({ promoted, failures, realChanges, quarantined, changes }) {
+  if (promoted) return "promoted";
+  if (failures.length && !realChanges.length) return "source-failure";
+  if (quarantined) return "quarantine";
+  if (realChanges.length) return "changed";
+  if (changes.length) return "first-check";
+  return "no-change";
+}
+
+export function markLayerStale(manifest, layer, stale, reason = null) {
+  const next = structuredClone(manifest);
+  if (!next.layers?.[layer]) throw new Error(`Capa desconocida en manifest: ${layer}`);
+  next.layers[layer].stale = Boolean(stale);
+  if (stale && reason) next.layers[layer].staleReason = reason;
+  else delete next.layers[layer].staleReason;
+  next.status = Object.values(next.layers).some((l) => l.stale) ? "stale" : "ok";
+  return next;
+}
+
+export function normalizePromotedManifest(manifest, layer) {
+  return markLayerStale(manifest, layer, false);
+}
+
+export function diffJson(a, b, base = "") {
+  if (Object.is(a, b)) return [];
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return JSON.stringify(a) === JSON.stringify(b) ? [] : [base || "$"];
+  }
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const paths = [];
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      paths.push(...diffJson(a[key], b[key], base ? `${base}.${key}` : key));
+    }
+    return paths;
+  }
+  return [base || "$"];
+}
+
+function pathAllowed(path, allowedPaths) {
+  return allowedPaths.some((allowed) => path === allowed || path.startsWith(`${allowed}.`));
+}
+
+export function findDisallowedCandidateChanges(candidate, current, policy) {
+  if (!policy?.promotablePaths?.length) return [];
+  return diffJson(candidate, current).filter((p) => !pathAllowed(p, policy.promotablePaths));
+}
+
+async function readJson(file) {
+  return JSON.parse(await readFile(file, "utf8"));
+}
+
+function sourceUrls(src, root, transporte) {
+  const urls = src.url ? [src.url, ...(src.also ?? [])] : [];
+  if (src.urlTemplate) {
+    for (const pdf of transporte.pdfSources ?? []) urls.push(pdf.url);
+  }
+  return urls;
+}
+
+export async function runUpdate({
+  root,
+  layer,
+  candidateDir = null,
+  dryRun = false,
+  reportPath = null,
+  fetchImpl = globalThis.fetch,
+  now = new Date().toISOString(),
+  validatorPath = null,
+}) {
+  if (!VALID_LAYERS.includes(layer)) throw new Error(`Capa no válida: ${layer}`);
+
+  const config = await readJson(path.join(root, "config/sources.json"));
+  const sources = config.sources.filter((s) => s.layer === layer);
+  const statePath = path.join(root, "data/state.json");
+  const initialState = existsSync(statePath) ? await readJson(statePath) : { sources: {} };
+  const state = structuredClone(initialState);
+  const manifestPath = path.join(root, "data/current/manifest.json");
+  let manifest = await readJson(manifestPath);
+  const transportePath = path.join(root, "data/current/transporte.json");
+  const transporte = existsSync(transportePath) ? await readJson(transportePath) : null;
+
+  const report = {
+    layer,
+    at: now,
+    changes: [],
+    failures: [],
+    promoted: false,
+    quarantined: false,
+    normative: false,
+    outcome: null,
+  };
+  const changedSourceIds = new Set();
+
+  for (const src of sources) {
+    const urls = sourceUrls(src, root, transporte);
+    for (const url of urls) {
+      try {
+        const res = await fetchImpl(url, {
+          redirect: "follow",
+          signal: AbortSignal.timeout(30000),
+          headers: { "user-agent": "puedo-llegar-beta/1.0 (actualizacion datos abiertos)" },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = Buffer.from(await res.arrayBuffer());
+        const hash = createHash("sha256").update(buf).digest("hex");
+        const prev = state.sources[url];
+        const changed = prev && prev.sha256 !== hash;
+        state.sources[url] = { sha256: hash, etag: res.headers.get("etag"), size: buf.length, checkedAt: now };
+        if (changed) {
+          report.changes.push({ url, source: src.id, from: prev.sha256, to: hash });
+          changedSourceIds.add(src.id);
+        }
+        if (!prev) report.changes.push({ url, source: src.id, note: "primera comprobación registrada" });
+      } catch (e) {
+        report.failures.push({ url, source: src.id, error: String(e.message ?? e) });
+      }
+    }
+  }
+
+  const realChanges = report.changes.filter((c) => c.from);
+  report.normative = sources.some((s) => s.normative && changedSourceIds.has(s.id));
+
+  let quarantineReason = null;
+  let promotionPrepared = false;
+
+  if (report.failures.length) {
+    quarantineReason = `Fuente no disponible (${report.failures.length} fallo/s): se sirve la última versión buena.`;
+  } else if (realChanges.length && !candidateDir) {
+    quarantineReason = "Cambio detectado en la fuente oficial sin JSON candidato extraído: extracción asistida pendiente.";
+  } else if (candidateDir) {
+    if (report.normative) {
+      quarantineReason = "Candidato normativo en cuarentena: cuantías/copagos/plazos/derechos requieren revisión humana.";
+    } else {
+      const validator = validatorPath ?? path.join(root, "scripts/validate.mjs");
+      const v = spawnSync(process.execPath, [validator, candidateDir], { encoding: "utf8" });
+      if (v.status !== 0) {
+        quarantineReason = `Candidato rechazado por validación: ${(v.stderr || v.stdout).slice(0, 500)}`;
+      } else {
+        const policy = config.candidatePolicies?.[layer] ?? null;
+        if (policy) {
+          const fileName = `${layer}.json`;
+          const candidateLayerPath = path.join(candidateDir, fileName);
+          const currentLayerPath = path.join(root, "data/current", fileName);
+          const candidateLayer = await readJson(candidateLayerPath);
+          const currentLayer = await readJson(currentLayerPath);
+          const disallowed = findDisallowedCandidateChanges(candidateLayer, currentLayer, policy);
+          if (disallowed.length) {
+            quarantineReason = `Candidato con cambios no promocionables en ${layer}: ${disallowed.join(", ")}. Requiere revisión humana.`;
+          }
+        }
+        if (!quarantineReason) {
+          promotionPrepared = true;
+          if (dryRun) {
+            report.wouldPromote = true;
+          } else {
+            const backup = path.join(root, "data/versions", `backup-${now.slice(0, 10)}-${layer}`);
+            await mkdir(backup, { recursive: true });
+            await cp(path.join(root, "data/current"), backup, { recursive: true });
+            const tmp = path.join(root, "data/.current.tmp");
+            await cp(candidateDir, tmp, { recursive: true });
+            await rename(tmp, path.join(root, "data/current.new"));
+            await rename(path.join(root, "data/current"), path.join(root, "data/current.old"));
+            await rename(path.join(root, "data/current.new"), path.join(root, "data/current"));
+            manifest = normalizePromotedManifest(await readJson(manifestPath), layer);
+            await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+            report.promoted = true;
+          }
+        }
+      }
+    }
+  }
+
+  if (quarantineReason) {
+    report.quarantined = true;
+    report.reason = quarantineReason;
+    manifest = markLayerStale(manifest, layer, true, quarantineReason);
+  } else if (!promotionPrepared && !report.quarantined) {
+    manifest = markLayerStale(manifest, layer, false);
+  }
+
+  report.outcome = classifyOutcome({
+    promoted: report.promoted,
+    failures: report.failures,
+    realChanges,
+    quarantined: report.quarantined,
+    changes: report.changes,
+  });
+
+  if (!dryRun) {
+    if (report.quarantined || !report.promoted) {
+      await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+    }
+    if (report.quarantined) {
+      const dir = path.join(root, "data/quarantine");
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, `${layer}-${now.slice(0, 10)}.json`), JSON.stringify(report, null, 2));
+    }
+    if (report.promoted || report.outcome === "first-check") {
+      state.updatedAt = now;
+      await writeFile(statePath, JSON.stringify(state, null, 2));
+    }
+    if (report.promoted || report.quarantined || report.outcome === "first-check") {
+      const logPath = path.join(root, "data/changelog.json");
+      const log = existsSync(logPath) ? await readJson(logPath) : [];
+      log.push(report);
+      await writeFile(logPath, JSON.stringify(log.slice(-200), null, 2));
+    }
+  }
+
+  if (reportPath) await writeFile(reportPath, JSON.stringify(report, null, 2) + "\n");
+  return report;
+}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { planTransport, rankHealth, carePlan } from "../src/calc.mjs";
+import { fmt, parseTime, planTransport, rankHealth, carePlan } from "../src/calc.mjs";
 
 const load = async (n) => JSON.parse(await readFile(new URL(`../data/current/${n}.json`, import.meta.url), "utf8"));
 const data = { manifest: await load("manifest"), transporte: await load("transporte"),
@@ -36,4 +36,33 @@ test("Cuidados sin solicitar, vive sola, desde Cerceda", () => {
 test("Hospital lejano marcado poco razonable", () => {
   const r = planTransport(data, { origin: "cerceda", destination: "infanta-elena", arriveBy: "10:00" });
   assert.equal(r.pocoRazonable, true);
+});
+test("margen insuficiente devuelve no-llegas aunque llegue a la hora exacta", () => {
+  const r = planTransport(data, { origin: "cerceda", destination: "fjd", arriveBy: "06:40", marginMin: 15 });
+  assert.equal(r.verdict, "no-llegas");
+  assert.match(r.headline, /margen/);
+});
+test("corredor sin expediciones verificadas devuelve por-verificar", () => {
+  const r = planTransport(data, { origin: "cerceda", destination: "la-paz", arriveBy: "10:00" });
+  assert.equal(r.verdict, "por-verificar");
+  assert.equal(r.exact, false);
+  assert.match(r.headline, /Sin expedición verificada/);
+  assert.ok(r.warnings.some((w) => /orientativa/.test(w)));
+});
+test("entradas de transporte inválidas lanzan errores en español", () => {
+  assert.throws(() => planTransport(data, { origin: "nope", destination: "fjd" }), /Origen desconocido/);
+  assert.throws(() => planTransport(data, { origin: "cerceda", destination: "nope" }), /Destino desconocido/);
+  assert.throws(() => planTransport(data, { origin: "cerceda", destination: "fjd", arriveBy: "25:00" }), /Hora inválida/);
+  assert.throws(() => planTransport(data, { origin: "cerceda", destination: "fjd", durationMin: -1 }), /duración/);
+  assert.throws(() => planTransport(data, { origin: "cerceda", destination: "fjd", marginMin: -1 }), /margen/);
+});
+test("fmt y parseTime validan y normalizan horas", () => {
+  assert.equal(parseTime("09:05"), 545);
+  assert.equal(parseTime("7:28"), 448);
+  assert.equal(parseTime("24:00"), 1440);
+  assert.throws(() => parseTime("24:01"), /Hora inválida/);
+  assert.throws(() => parseTime("9:60"), /Hora inválida/);
+  assert.throws(() => parseTime("9:5"), /Hora inválida/);
+  assert.equal(fmt(448), "7:28");
+  assert.equal(fmt(1440), "0:00");
 });
