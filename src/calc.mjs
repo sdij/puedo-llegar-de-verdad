@@ -1,9 +1,20 @@
 // Motor de cálculo compartido (navegador y tests). Sin dependencias.
 // Los datos vienen de data/current/*.json, extraídos de la beta verificada
 // el 21-12-2026. Este módulo no inventa horarios: cuando no hay expedición
-// concreta verificada, devuelve estimación marcada con ≈.
-export const fmt = (min) => `${Math.floor(min / 60) % 24}:${String(Math.round(min % 60)).padStart(2, "0")}`;
-export const parseTime = (s) => { const [h, m] = String(s).split(":").map(Number); return h * 60 + m; };
+// concreta verificada, devuelve una estimación orientativa y el veredicto
+// queda como "por-verificar".
+export const fmt = (min) => {
+  const total = ((Math.round(Number(min)) % 1440) + 1440) % 1440;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+};
+export const parseTime = (s) => {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(s).trim());
+  if (!match) throw new Error(`Hora inválida: ${s}. Usa formato HH:MM.`);
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (m > 59 || h > 24 || (h === 24 && m !== 0)) throw new Error(`Hora inválida: ${s}. Usa formato HH:MM.`);
+  return h * 60 + m;
+};
 export const dur = (min) => min < 60 ? `${Math.round(min)} min` : `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, "0")} min`;
 
 function travelTemplate(t, origin, hospital) {
@@ -37,11 +48,11 @@ function travelTemplate(t, origin, hospital) {
     lastReturnText: "Por verificar en CRTM", forTenText: "" };
 }
 
-function knownDepartures(t, origin, destination, dayType, season) {
+function knownDepartures(t, origin, destination, dayType, season, tpl) {
   // Expediciones concretas verificadas en la beta para los corredores clave.
   if (origin === "cerceda" && (destination === "fjd" || destination === "clinico" || destination === "moncloa")) {
     const key = dayType === "laborable" ? `laborable:${season}` : dayType;
-    const walk = destination === "moncloa" ? 0 : 7;
+    const walk = destination === "moncloa" ? 0 : (tpl.walkMin ?? 7);
     const a = (t.schedules.cercedaMoncloa672[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + 58 + walk }));
     const b = (t.schedules.cercedaMoncloa672A[key] ?? []).map((dep) => ({ line: "672A", dep, arr: dep + 58 + walk }));
     return [...a, ...b].sort((x, y) => x.dep - y.dep);
@@ -55,9 +66,22 @@ function knownDepartures(t, origin, destination, dayType, season) {
   return null;
 }
 
+function validateTransportInput(data, t, { origin, destination, dayType, arriveBy, durationMin, marginMin }) {
+  if (!t?.origins?.[origin]) throw new Error(`Origen desconocido: ${origin}`);
+  const isHospital = Boolean(data.salud?.hospitals?.[destination]);
+  if (!destination || (!isHospital && !t.interchanges?.[destination] && !t.originLines?.[origin]?.[destination])) {
+    throw new Error(`Destino desconocido para ${origin}: ${destination}`);
+  }
+  if (!["laborable", "sabado", "domingo"].includes(dayType)) throw new Error(`Día no válido: ${dayType}`);
+  if (!Number.isFinite(durationMin) || durationMin < 0) throw new Error("La duración de la cita debe ser un número positivo.");
+  if (!Number.isFinite(marginMin) || marginMin < 0) throw new Error("El margen debe ser un número positivo.");
+  return parseTime(arriveBy);
+}
+
 export function planTransport(data, { origin = "cerceda", destination, dayType = "laborable",
   arriveBy = "10:00", durationMin = 60, marginMin = 15, season = "oct-jun" } = {}) {
   const t = data.transporte;
+  const target = validateTransportInput(data, t, { origin, destination, dayType, arriveBy, durationMin, marginMin });
   const isHospital = Boolean(data.salud.hospitals[destination]);
   const tpl = isHospital ? travelTemplate(t, origin, destination)
     : { route: t.originLines[origin]?.[destination] ?? "Ruta por verificar",
@@ -65,32 +89,46 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
         criticalText: "Confirma frecuencia y última vuelta en CRTM.",
         arrivalStop: t.interchanges[destination]?.detail ?? destination, walkMin: 0,
         status: "verificado", uncertaintyDays: 0.5, lastReturnText: "Por verificar en CRTM" };
-  const target = parseTime(arriveBy);
-  const deps = knownDepartures(t, origin, destination, dayType, season);
+  const cutoff = target - marginMin;
+  const deps = knownDepartures(t, origin, destination, dayType, season, tpl);
+  const hasVerifiedDepartures = Boolean(deps?.length);
   let recommended = null, exact = false;
-  if (deps?.length) {
-    const ok = deps.filter((d) => d.arr <= target - marginMin);
-    recommended = ok[ok.length - 1] ?? null; exact = Boolean(recommended);
+
+  if (hasVerifiedDepartures) {
+    const ok = deps.filter((d) => d.arr <= cutoff);
+    recommended = ok[ok.length - 1] ?? null;
+    exact = Boolean(recommended);
     // Si un directo (672A) sale casi a la vez que la última opción, se prefiere:
     // menos paradas y más colchón, como recomendaba la beta verificada.
     const direct = ok.filter((d) => /A$/.test(d.line) && recommended && recommended.dep - d.dep <= 10);
     if (direct.length) recommended = direct[direct.length - 1];
     if (!recommended) recommended = deps[0];
+  } else {
+    const dep = cutoff - tpl.oneWayMin;
+    recommended = { line: tpl.route.split(" ")[0], dep, arr: dep + tpl.oneWayMin, estimated: true };
   }
-  if (!recommended) {
-    const dep = target - marginMin - tpl.oneWayMin;
-    recommended = { line: tpl.route.split(" ")[0], dep, arr: dep + tpl.oneWayMin };
-  }
+
   const end = target + durationMin;
   const firstReturnDep = end + (tpl.walkMin ?? 0);
   const poco = tpl.oneWayMin > 120 || tpl.transfers >= 3 || tpl.status === "verificado-poco-razonable";
-  const weekendUnverified = dayType !== "laborable" && !deps?.length;
+  const missedMargin = hasVerifiedDepartures && recommended.arr > cutoff;
+  const weekendUnverified = dayType !== "laborable" && !hasVerifiedDepartures;
+  const verdict = missedMargin ? "no-llegas" : !hasVerifiedDepartures ? "por-verificar" : "llegas-y-vuelves";
+  let headline;
+  if (missedMargin) {
+    headline = recommended.arr > target
+      ? `No llegas a las ${arriveBy}: la primera llegada estimada es ≈${fmt(recommended.arr)}`
+      : `No llegas con ${marginMin} min de margen a las ${arriveBy}: la primera llegada es ≈${fmt(recommended.arr)}`;
+  } else if (!hasVerifiedDepartures) {
+    headline = `Sin expedición verificada para este trayecto/día: estimación orientativa de salida ≈${fmt(recommended.dep)} (${recommended.line}) y llegada ≈${fmt(recommended.arr)}. Confirma en CRTM.`;
+  } else {
+    headline = `Sal a las ${exact ? "" : "≈"}${fmt(recommended.dep)} (${recommended.line}) y llegas ≈${fmt(recommended.arr)}`;
+  }
+
   return {
     origin, destination, dayType, exact,
-    verdict: recommended.arr > target ? "no-llegas" : weekendUnverified ? "por-verificar" : "llegas-y-vuelves",
-    headline: recommended.arr > target
-      ? `No llegas a las ${arriveBy}: la primera llegada estimada es ≈${fmt(recommended.arr)}`
-      : `Sal a las ${exact ? "" : "≈"}${fmt(recommended.dep)} (${recommended.line}) y llegas ≈${fmt(recommended.arr)}`,
+    verdict,
+    headline,
     route: tpl.route, oneWayMin: tpl.oneWayMin, oneWayRange: tpl.oneWayRange,
     transfers: tpl.transfers, arrivalStop: tpl.arrivalStop, walkMin: tpl.walkMin,
     criticalText: tpl.criticalText, pocoRazonable: poco,
@@ -100,6 +138,7 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
     risk: tpl.criticalGapMin >= 60 ? "alto" : tpl.criticalGapMin >= 35 ? "medio" : "bajo",
     warnings: [
       "Sin tiempo real en interurbanos: confirma en crtm.es antes de viajar.",
+      ...(!hasVerifiedDepartures ? ["Sin expedición verificada para este trayecto/día: la hora es orientativa y no hay veredicto firme."] : []),
       ...(weekendUnverified ? ["Horario de fin de semana por verificar: estimación ≈, sin veredicto firme."] : []),
       ...(poco ? ["Verificado, pero poco razonable: más de ~2 h por trayecto o 3+ transbordos."] : []),
       "24 y 31 de diciembre: no uses el horario laborable como garantía; 25 de diciembre y 1 de enero, usa domingo/festivo con cautela.",
