@@ -1,7 +1,35 @@
 import { planTransport, rankHealth, carePlan } from "./src/calc.mjs";
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = (value) => {
+  const s = String(value ?? "");
+  return /^https?:\/\//i.test(s) ? s : "";
+};
+const telHref = (phone) => String(phone ?? "").replace(/[^\d+]/g, "");
+const link = (url, text) => {
+  const safe = safeUrl(url);
+  return safe ? `<a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : "";
+};
+const eur = (n) => Number(n).toLocaleString("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
 let data;
+
+function setControlsDisabled(disabled) {
+  document.querySelectorAll("button, select, input").forEach((el) => { el.disabled = disabled; });
+}
+
+function requireData() {
+  if (!data) throw new Error("Los datos aún no están disponibles. Inténtalo de nuevo en unos segundos.");
+  return data;
+}
+
+function numberInput(id, label, min) {
+  const raw = $(id).value.trim();
+  if (raw === "") throw new Error(`Indica ${label}.`);
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < min) throw new Error(`${label} debe ser un número mayor o igual que ${min}.`);
+  return value;
+}
+
 async function load() {
   const [manifest, transporte, salud, cuidados] = await Promise.all(
     ["manifest", "transporte", "salud", "cuidados"].map(async (n) => {
@@ -14,58 +42,125 @@ async function load() {
   const stale = Object.entries(L).filter(([, v]) => v.stale);
   $("freshness").innerHTML =
     `Datos: Transporte ${esc(L.transporte.checkedOn)} · Salud corte ${esc(L.salud.cut)} · Cuidados ${esc(L.cuidados.cut)}` +
-    (stale.length ? `<br><strong>Actualización pendiente en ${stale.map(([k]) => k).join(", ")}:</strong> se muestra la última versión verificada.` : "");
+    (stale.length ? `<br><strong>Actualización pendiente en ${esc(stale.map(([k]) => k).join(", "))}:</strong> se muestra la última versión verificada.` : "");
   $("freshness").classList.toggle("warn", stale.length > 0);
   $("sources").textContent = `Fuentes: ${L.transporte.source}; ${L.salud.source}; ${L.cuidados.source}. Versión de datos ${manifest.version}.`;
   const origins = Object.entries(transporte.origins);
   for (const id of ["t-origin", "s-origin", "c-origin"])
-    $(id).innerHTML = origins.map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("");
+    $(id).innerHTML = origins.map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("");
   const hospitals = Object.entries(salud.hospitals)
-    .map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("");
+    .map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("");
   const inter = Object.entries(transporte.interchanges)
     .filter(([k]) => !["hospital", "escorial"].includes(k))
-    .map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("");
+    .map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("");
   $("t-dest").innerHTML = `<optgroup label="Hospitales">${hospitals}</optgroup><optgroup label="Intercambiadores y estaciones">${inter}</optgroup>`;
   $("t-dest").value = "fjd";
   $("s-case").innerHTML = Object.entries(salud.cases)
-    .map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("");
+    .map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("");
 }
-document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
-  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
-  for (const t of ["transporte", "salud", "cuidados"]) $(`tab-${t}`).hidden = t !== b.dataset.tab;
-}));
+
+const tabs = [...document.querySelectorAll(".tab")];
+function selectTab(selected, focus = false) {
+  for (const tab of tabs) {
+    const active = tab === selected;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    $(`tab-${tab.dataset.tab}`).hidden = !active;
+  }
+  if (focus) selected.focus();
+}
+tabs.forEach((tab) => {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", (event) => {
+    const index = tabs.indexOf(tab);
+    let next = null;
+    if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
+    else if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+    else if (event.key === "Home") next = tabs[0];
+    else if (event.key === "End") next = tabs[tabs.length - 1];
+    if (next) {
+      event.preventDefault();
+      selectTab(next, true);
+    }
+  });
+});
+selectTab(tabs[0]);
+
 $("t-go").addEventListener("click", () => {
   try {
-    const r = planTransport(data, { origin: $("t-origin").value, destination: $("t-dest").value,
+    const r = planTransport(requireData(), { origin: $("t-origin").value, destination: $("t-dest").value,
       dayType: $("t-day").value, arriveBy: $("t-time").value,
-      durationMin: Number($("t-dur").value), marginMin: Number($("t-margin").value) });
-    const verdictLabels = { "llegas-y-vuelves": "Llegas y vuelves", "no-llegas": "No llegas con el margen pedido", "por-verificar": "Por verificar" };
+      durationMin: numberInput("t-dur", "la duración de la cita", 5),
+      marginMin: numberInput("t-margin", "el margen", 0) });
+    const verdictLabels = { "llegas-y-vuelves": "Llegas y vuelves", "ida-verificada": "Llegas; vuelta por verificar",
+      "sin-vuelta": "Llegas; sin vuelta verificada", "no-llegas": "No llegas con el margen pedido", "por-verificar": "Por verificar" };
+    const back = !r.firstReturn.available
+      ? "Sin vuelta verificada tras la cita."
+      : r.firstReturn.estimated
+        ? `salir ≈${esc(r.firstReturn.dep)}, llegar ≈${esc(r.firstReturn.arr)} (orientativo).`
+        : `línea ${esc(r.firstReturn.line)}: ${esc(r.firstReturn.dep)} → ≈${esc(r.firstReturn.arr)}.`;
     $("t-out").innerHTML = `<h2>${esc(r.headline)}</h2>
       <p class="note"><strong>Resultado:</strong> ${esc(verdictLabels[r.verdict] ?? r.verdict)}</p>
       <p><strong>Ruta:</strong> ${esc(r.route)} · ≈${esc(r.oneWayMin)} min por trayecto (${esc(r.oneWayRange[0])}-${esc(r.oneWayRange[1])}), ${esc(r.transfers)} transbordo(s). Riesgo si pierdes el autobús: ${esc(r.risk)}.</p>
       <p><strong>Llegada:</strong> ${esc(r.arrivalStop)}${r.walkMin ? ` · paseo ≈${esc(r.walkMin)} min` : ""}</p>
-      <p><strong>Primera vuelta tras la cita:</strong> salir ≈${esc(r.firstReturn.dep)}, llegar ≈${esc(r.firstReturn.arr)}. <strong>Última vuelta útil:</strong> ${esc(r.lastReturnText)}</p>
+      <p><strong>Primera vuelta tras la cita:</strong> ${back} <strong>Última vuelta útil:</strong> ${esc(r.lastReturnText)}</p>
       <p>${esc(r.criticalText)}</p><ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
   } catch (e) {
     $("t-out").innerHTML = `<p class="warn">${esc(e?.message ?? "No se pudo calcular el trayecto.")}</p>`;
   }
 });
+
 $("s-go").addEventListener("click", () => {
-  const rows = rankHealth(data, { origin: $("s-origin").value, healthCase: $("s-case").value, preference: $("s-pref").value });
-  $("s-out").innerHTML = `<ol>${rows.map((r) => `<li><strong>${esc(r.hospitalName)}</strong> — puntuación ${esc(r.score)}
-    (demora media ${esc(r.meanWaitDays)} días, ${esc(r.patients)} pacientes; viaje ≈${esc(r.oneWayMin)} min, ${esc(r.transfers)} transbordo(s)${r.status === "verificado-poco-razonable" ? "; poco razonable" : ""})<br><span class="note">${esc(r.route)}</span></li>`).join("")}</ol>`;
+  try {
+    const rows = rankHealth(requireData(), { origin: $("s-origin").value, healthCase: $("s-case").value, preference: $("s-pref").value });
+    $("s-out").innerHTML = rows.length
+      ? `<ol>${rows.map((r) => `<li><strong>${esc(r.hospitalName)}</strong> — puntuación ${esc(r.score)}
+        (demora media ${esc(r.meanWaitDays)} días, ${esc(r.patients)} pacientes; viaje ≈${esc(r.oneWayMin)} min, ${esc(r.transfers)} transbordo(s)${r.status === "verificado-poco-razonable" ? "; poco razonable" : ""})<br><span class="note">${esc(r.route)}</span></li>`).join("")}</ol>`
+      : `<p class="warn">No hay esperas publicadas para ese caso.</p>`;
+  } catch (e) {
+    $("s-out").innerHTML = `<p class="warn">${esc(e?.message ?? "No se pudo comparar los hospitales.")}</p>`;
+  }
 });
+
 $("c-go").addEventListener("click", () => {
-  const r = carePlan(data, { origin: $("c-origin").value, phase: $("c-phase").value,
-    grade: $("c-grade").value, livesAlone: $("c-alone").checked });
-  $("c-out").innerHTML = `<h2>${esc(r.entity ?? "Servicios sociales")}</h2><p>${esc(r.detail ?? "")}</p>
-    ${r.phone ? `<p>Teléfono: ${esc(r.phone)}</p>` : ""}
-    <ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
-    <h3>Listas oficiales por servicio (${esc(data.manifest.layers.cuidados.cut)})</h3>
-    <ul>${r.waitingLists.map((l) => `<li>${esc(l.label)}: ${esc(Number(l.people).toLocaleString("es-ES"))} personas</li>`).join("")}</ul>
-    <h3>Centros cercanos con financiación pública o concertada</h3>
-    <ul>${r.centers.map((c) => `<li><strong>${esc(c.name)}</strong> (${esc(c.town)}) — ${esc(c.type)}. ${esc(c.travel)}</li>`).join("")}</ul>
-    <ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+  try {
+    const r = carePlan(requireData(), { origin: $("c-origin").value, phase: $("c-phase").value,
+      grade: $("c-grade").value, livesAlone: $("c-alone").checked,
+      preference: $("c-pref")?.value ?? "no-sabe" });
+    const amountLabels = { pevsSad: "PEVS ayuda a domicilio", pevsResidencia: "PEVS residencia",
+      pevsCentroDia: "PEVS centro de día", pecef: "PECEF", peap: "PEAP" };
+    const amountLines = Object.entries(r.amounts ?? {}).flatMap(([key, byGrade]) =>
+      Object.entries(byGrade ?? {}).map(([grade, v]) =>
+        `<li>${esc(amountLabels[key] ?? key)} · grado ${esc(grade)}: ${esc(eur(v.min))}${v.min === v.max ? "" : `–${esc(eur(v.max))}`}</li>`));
+    const hourLines = Object.entries(r.homeHelpHours ?? {}).map(([grade, h]) =>
+      `<li>Grado ${esc(grade)}: ${esc(h.intensive?.[0])}–${esc(h.intensive?.[1])} h/semana intensiva${h.nonIntensiveMax != null ? `; no intensiva máx. ${esc(h.nonIntensiveMax)} h` : ""}</li>`);
+    const centers = r.centers.length
+      ? r.centers.map((c) => `<li><strong>${esc(c.name)}</strong> (${esc(c.town)}) — ${esc(c.type)}. ${esc(c.funding)}<br>${esc(c.travel)}${c.phone ? ` · Teléfono: <a href="tel:${esc(telHref(c.phone))}">${esc(c.phone)}</a>` : ""}${c.url ? ` · ${link(c.url, "Ficha oficial")}` : ""}</li>`).join("")
+      : `<li>No hay centros de esta zona en los datos actuales.</li>`;
+    $("c-out").innerHTML = `<h2>${esc(r.entity ?? "Servicios sociales")}</h2><p>${esc(r.detail ?? "")}</p>
+      <p class="note">Grado: ${esc(r.grade)} · Preferencia: ${esc(r.preference)}</p>
+      ${r.phone ? `<p>Teléfono: <a href="tel:${esc(telHref(r.phone))}">${esc(r.phone)}</a></p>` : ""}
+      ${r.url ? `<p>${link(r.url, "Web oficial de servicios sociales")}</p>` : ""}
+      <ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+      <h3>Listas oficiales por servicio (${esc(requireData().manifest.layers.cuidados.cut)})</h3>
+      <ul>${r.waitingLists.map((l) => `<li>${esc(l.label)}: ${esc(Number(l.people).toLocaleString("es-ES"))} personas</li>`).join("")}</ul>
+      <h3>Centros cercanos con financiación pública o concertada</h3>
+      <ul>${centers}</ul>
+      <details><summary>Cuantías orientativas y horas de ayuda a domicilio</summary>
+        <ul>${amountLines.join("")}</ul>
+        <ul>${hourLines.join("")}</ul>
+        <p class="note">Según la guía oficial de dependencia de la Comunidad de Madrid; el importe final depende de la capacidad económica.</p>
+      </details>
+      <ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+  } catch (e) {
+    $("c-out").innerHTML = `<p class="warn">${esc(e?.message ?? "No se pudo preparar la orientación.")}</p>`;
+  }
 });
-load().catch(() => { $("freshness").textContent = "No se pudieron cargar los datos. Inténtalo de nuevo."; });
+
+load().catch(() => {
+  $("freshness").textContent = "No se pudieron cargar los datos. Inténtalo de nuevo.";
+  $("freshness").classList.add("warn");
+  setControlsDisabled(true);
+});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

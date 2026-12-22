@@ -15,13 +15,13 @@
   <p class="sub">Piloto Sierra Noroeste de Madrid · Transporte, Salud y Cuidados · Sin registro, sin guardar datos</p>
   <div id="freshness" class="banner" role="status">Cargando fechas de los datos…</div>
 </header>
-<nav aria-label="Capas">
-  <button data-tab="transporte" class="tab active">Transporte</button>
-  <button data-tab="salud" class="tab">Salud</button>
-  <button data-tab="cuidados" class="tab">Cuidados</button>
+<nav aria-label="Capas" role="tablist">
+  <button type="button" id="tab-btn-transporte" role="tab" aria-selected="true" aria-controls="tab-transporte" data-tab="transporte" class="tab active">Transporte</button>
+  <button type="button" id="tab-btn-salud" role="tab" aria-selected="false" aria-controls="tab-salud" data-tab="salud" class="tab" tabindex="-1">Salud</button>
+  <button type="button" id="tab-btn-cuidados" role="tab" aria-selected="false" aria-controls="tab-cuidados" data-tab="cuidados" class="tab" tabindex="-1">Cuidados</button>
 </nav>
 <main>
-  <section id="tab-transporte">
+  <section id="tab-transporte" role="tabpanel" aria-labelledby="tab-btn-transporte">
     <label>Desde <select id="t-origin"></select></label>
     <label>Destino <select id="t-dest"></select></label>
     <label>Día <select id="t-day"><option value="laborable">Laborable</option>
@@ -32,7 +32,7 @@
     <button id="t-go" class="primary">¿Puedo llegar y volver?</button>
     <div id="t-out" class="out" aria-live="polite"></div>
   </section>
-  <section id="tab-salud" hidden>
+  <section id="tab-salud" role="tabpanel" aria-labelledby="tab-btn-salud" hidden>
     <label>Desde <select id="s-origin"></select></label>
     <label>Caso <select id="s-case"></select></label>
     <label>Preferencia <select id="s-pref"><option value="equilibrio">Equilibrio espera + viaje</option>
@@ -43,13 +43,16 @@
     La prioridad clínica manda. Garantía estatal de 180 días solo para cirugía cardíaca valvular/coronaria,
     cataratas y prótesis de cadera y rodilla. No introduzcas DNI, tarjeta sanitaria ni diagnóstico.</p>
   </section>
-  <section id="tab-cuidados" hidden>
+  <section id="tab-cuidados" role="tabpanel" aria-labelledby="tab-btn-cuidados" hidden>
     <label>Municipio de empadronamiento <select id="c-origin"></select></label>
     <label>Fase <select id="c-phase"><option value="sin-solicitar">Aún no solicitado</option>
       <option value="solicitado">Solicitado, esperando</option>
       <option value="valorado">Valorado / con PIA</option></select></label>
     <label>Grado <select id="c-grade"><option value="desconocido">No lo sé</option>
       <option>I</option><option>II</option><option>III</option><option>III+</option></select></label>
+    <label>Preferencia <select id="c-pref"><option value="no-sabe">Sin preferencia</option>
+      <option value="cerca">Centro con viaje verificado</option>
+      <option value="publica">Financiación pública o total</option></select></label>
     <label class="check"><input id="c-alone" type="checkbox" checked> Vive sola</label>
     <button id="c-go" class="primary">Qué hacer esta semana</button>
     <div id="c-out" class="out" aria-live="polite"></div>
