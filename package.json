@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "Beta Sierra Noroeste: Transporte, Salud y Cuidados con datos abiertos versionados y pipeline de actualización.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sdij/puedo-llegar-de-verdad.git"
+  },
+  "homepage": "https://sdij.github.io/puedo-llegar-de-verdad/",
   "engines": {
     "node": ">=20"
   },

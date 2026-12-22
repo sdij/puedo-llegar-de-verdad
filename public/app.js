@@ -11,7 +11,79 @@ const link = (url, text) => {
   return safe ? `<a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : "";
 };
 const eur = (n) => Number(n).toLocaleString("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
+const noticeMeta = (notice) => {
+  if (!notice) return "";
+  const source = link(notice.url, notice.source);
+  return `${source ? `Fuente: ${source} · ` : ""}datos a ${esc(notice.dataDate)} · vigente desde ${esc(notice.validFrom)}.`;
+};
+const noticeBlock = (notice) => notice ? `${esc(notice.text)} <span class="note">${noticeMeta(notice)}</span>` : "";
+const confidenceNote = (r) => r.travelConfidence === "verificado" ? ""
+  : `; ${r.travelConfidence === "estimado" ? "viaje estimado, sin horario verificado" : "viaje por verificar"}`;
 let data;
+
+const VERDICT_CLASS = {
+  "llegas-y-vuelves": "verdict-ok",
+  "ida-verificada": "verdict-warn",
+  "sin-vuelta": "verdict-warn",
+  "por-verificar": "verdict-warn",
+  "no-llegas": "verdict-bad",
+};
+const verdictLabel = (v, labels) => esc(labels[v] ?? v);
+const VERDICT_LABELS = { "llegas-y-vuelves": "Llegas y vuelves", "ida-verificada": "Llegas; vuelta por verificar",
+  "sin-vuelta": "Llegas; sin vuelta verificada", "no-llegas": "No llegas con el margen pedido", "por-verificar": "Por verificar" };
+
+// --- Enlace compartible (parámetros en el hash, nunca en el servidor) ---
+const SHARE_FIELDS = [["o", "t-origin"], ["d", "t-dest"], ["day", "t-day"], ["season", "t-season"], ["t", "t-time"], ["dur", "t-dur"], ["m", "t-margin"]];
+
+function syncHashFromControls() {
+  const params = new URLSearchParams();
+  for (const [key, id] of SHARE_FIELDS) params.set(key, $(id).value);
+  history.replaceState(null, "", `#${params.toString()}`);
+}
+
+function applyControlsFromHash() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (![...params.keys()].length) return false;
+  for (const [key, id] of SHARE_FIELDS) {
+    const value = params.get(key);
+    const el = $(id);
+    if (value && [...el.options].some((o) => o.value === value)) el.value = value;
+  }
+  return true;
+}
+
+async function copyToClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function shareText(r) {
+  return [
+    r.headline,
+    `Resultado: ${VERDICT_LABELS[r.verdict] ?? r.verdict}`,
+    `Ruta: ${r.route} · ≈${r.oneWayMin} min por trayecto (${r.oneWayRange[0]}-${r.oneWayRange[1]}), ${r.transfers} transbordo(s).`,
+    `Debo estar a las ${$("t-time").value} (cita de ${$("t-dur").value} min, margen ${$("t-margin").value} min).`,
+    `Verificado con ¿Puedo llegar de verdad? ${location.origin}${location.pathname}`,
+  ].join("\n");
+}
+
+function bindShareButtons(r) {
+  const linkBtn = $("share-link");
+  const textBtn = $("share-text");
+  if (!linkBtn || !textBtn) return;
+  linkBtn.addEventListener("click", async () => {
+    const ok = await copyToClipboard(location.href);
+    linkBtn.textContent = ok ? "Enlace copiado" : "No se pudo copiar";
+  });
+  textBtn.addEventListener("click", async () => {
+    const ok = await copyToClipboard(shareText(r));
+    textBtn.textContent = ok ? "Texto copiado" : "No se pudo copiar";
+  });
+}
 
 function setControlsDisabled(disabled) {
   document.querySelectorAll("button, select, input").forEach((el) => { el.disabled = disabled; });
@@ -57,6 +129,7 @@ async function load() {
   $("t-dest").value = "fjd";
   $("s-case").innerHTML = Object.entries(salud.cases)
     .map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("");
+  $("s-legal").innerHTML = noticeBlock(salud.notices?.guarantee180);
 }
 
 const tabs = [...document.querySelectorAll(".tab")];
@@ -93,20 +166,25 @@ $("t-go").addEventListener("click", () => {
       dayType: $("t-day").value, season: $("t-season").value, arriveBy: $("t-time").value,
       durationMin: numberInput("t-dur", "la duración de la cita", 5),
       marginMin: numberInput("t-margin", "el margen", 0) });
-    const verdictLabels = { "llegas-y-vuelves": "Llegas y vuelves", "ida-verificada": "Llegas; vuelta por verificar",
-      "sin-vuelta": "Llegas; sin vuelta verificada", "no-llegas": "No llegas con el margen pedido", "por-verificar": "Por verificar" };
     const back = !r.firstReturn.available
       ? "Sin vuelta verificada tras la cita."
       : r.firstReturn.estimated
         ? `salir ≈${esc(r.firstReturn.dep)}, llegar ≈${esc(r.firstReturn.arr)} (orientativo).`
         : `línea ${esc(r.firstReturn.line)}: ${esc(r.firstReturn.dep)} → ≈${esc(r.firstReturn.arr)}.`;
+    syncHashFromControls();
+    $("t-out").className = `out ${VERDICT_CLASS[r.verdict] ?? ""}`;
     $("t-out").innerHTML = `<h2>${esc(r.headline)}</h2>
-      <p class="note"><strong>Resultado:</strong> ${esc(verdictLabels[r.verdict] ?? r.verdict)}</p>
+      <p class="note"><strong>Resultado:</strong> ${verdictLabel(r.verdict, VERDICT_LABELS)}</p>
       <p><strong>Ruta:</strong> ${esc(r.route)} · ≈${esc(r.oneWayMin)} min por trayecto (${esc(r.oneWayRange[0])}-${esc(r.oneWayRange[1])}), ${esc(r.transfers)} transbordo(s). Riesgo si pierdes el autobús: ${esc(r.risk)}.</p>
       <p><strong>Llegada:</strong> ${esc(r.arrivalStop)}${r.walkMin ? ` · paseo ≈${esc(r.walkMin)} min` : ""}</p>
       <p><strong>Primera vuelta tras la cita:</strong> ${back} <strong>Última vuelta útil:</strong> ${esc(r.lastReturnText)}</p>
-      <p>${esc(r.criticalText)}</p><ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+      <p>${esc(r.criticalText)}</p><ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
+      ${(r.notices ?? []).map((n) => `<p class="note">${noticeMeta(n)}</p>`).join("")}
+      <p class="share"><button type="button" id="share-link">Copiar enlace</button>
+      <button type="button" id="share-text">Copiar resultado</button></p>`;
+    bindShareButtons(r);
   } catch (e) {
+    $("t-out").className = "out";
     $("t-out").innerHTML = `<p class="warn">${esc(e?.message ?? "No se pudo calcular el trayecto.")}</p>`;
   }
 });
@@ -116,7 +194,7 @@ $("s-go").addEventListener("click", () => {
     const rows = rankHealth(requireData(), { origin: $("s-origin").value, healthCase: $("s-case").value, preference: $("s-pref").value });
     $("s-out").innerHTML = rows.length
       ? `<ol>${rows.map((r) => `<li><strong>${esc(r.hospitalName)}</strong> — puntuación ${esc(r.score)}
-        (demora media ${esc(r.meanWaitDays)} días, ${esc(r.patients)} pacientes; viaje ≈${esc(r.oneWayMin)} min, ${esc(r.transfers)} transbordo(s)${r.status === "verificado-poco-razonable" ? "; poco razonable" : ""})<br><span class="note">${esc(r.route)}</span></li>`).join("")}</ol>`
+        (demora media ${esc(r.meanWaitDays)} días, ${esc(r.patients)} pacientes; viaje ≈${esc(r.oneWayMin)} min, ${esc(r.transfers)} transbordo(s)${r.status === "verificado-poco-razonable" ? "; poco razonable" : ""}${confidenceNote(r)})<br><span class="note">${esc(r.route)}</span></li>`).join("")}</ol>`
       : `<p class="warn">No hay esperas publicadas para ese caso.</p>`;
   } catch (e) {
     $("s-out").innerHTML = `<p class="warn">${esc(e?.message ?? "No se pudo comparar los hospitales.")}</p>`;
@@ -143,6 +221,7 @@ $("c-go").addEventListener("click", () => {
       ${r.phone ? `<p>Teléfono: <a href="tel:${esc(telHref(r.phone))}">${esc(r.phone)}</a></p>` : ""}
       ${r.url ? `<p>${link(r.url, "Web oficial de servicios sociales")}</p>` : ""}
       <ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+      ${r.notices?.applicationDeadline ? `<p class="note">${noticeMeta(r.notices.applicationDeadline)}</p>` : ""}
       <h3>Listas oficiales por servicio (${esc(requireData().manifest.layers.cuidados.cut)})</h3>
       <ul>${r.waitingLists.map((l) => `<li>${esc(l.label)}: ${esc(Number(l.people).toLocaleString("es-ES"))} personas</li>`).join("")}</ul>
       <h3>Centros cercanos con financiación pública o concertada</h3>
@@ -158,9 +237,12 @@ $("c-go").addEventListener("click", () => {
   }
 });
 
-load().catch(() => {
+const boot = Promise.all([load(), Promise.resolve(applyControlsFromHash())]).then(([, hasHash]) => {
+  if (hasHash) $("t-go").click();
+}).catch(() => {
   $("freshness").textContent = "No se pudieron cargar los datos. Inténtalo de nuevo.";
   $("freshness").classList.add("warn");
   setControlsDisabled(true);
 });
+void boot;
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
