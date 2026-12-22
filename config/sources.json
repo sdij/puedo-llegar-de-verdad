@@ -1,6 +1,18 @@
 {
-  "version": 1,
+  "version": 2,
   "licenseNotes": "Reutilización con atribución a la fuente oficial; comprobar licencia vigente en cada portal antes de publicar. CRTM: licencia personalizada enlazada desde datos.comunidad.madrid. Comunidad de Madrid: citar organismo, fecha de corte y enlace a la fuente.",
+  "candidatePolicies": {
+    "cuidados": {
+      "promotablePaths": [
+        "waitingLists",
+        "meta.dataDate",
+        "meta.cut",
+        "meta.checkedOn",
+        "meta.source",
+        "meta.stale"
+      ]
+    }
+  },
   "sources": [
     {
       "id": "crtm-gtfs",
@@ -39,12 +51,19 @@
       "cadence": "monthly",
       "kind": "detector",
       "url": "https://www.comunidad.madrid/asuntos-sociales/lista-espera-servicios-prestaciones-atencion-dependencia",
+      "notes": "Listas: candidato validable si solo cambia waitingLists y metadatos; cuantías/copagos/plazos/derechos quedan en cuarentena."
+    },
+    {
+      "id": "cuidados-normativo",
+      "layer": "cuidados",
+      "cadence": "monthly",
+      "kind": "detector",
+      "url": "https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia",
       "also": [
-        "https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia",
         "https://sede.comunidad.madrid/prestacion-social/reconocimiento-dependencia"
       ],
       "normative": true,
-      "notes": "Listas: candidato validable. Cuantías/copagos/plazos/derechos: cuarentena normativa, revisión humana."
+      "notes": "Guía práctica y trámite: cualquier cambio es normativo y requiere revisión humana; nunca se autoaplica."
     }
   ]
 }

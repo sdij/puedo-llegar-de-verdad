@@ -9,4 +9,4 @@ button,select,input{font:inherit;min-height:2.9rem;border-radius:.6rem;border:1p
 section{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1rem;margin-top:1rem;display:grid;gap:.8rem}
 label{display:grid;gap:.3rem;font-weight:600}.check{display:flex;align-items:center;gap:.6rem}
 .primary{background:var(--accent);color:#fff;font-weight:700;border:0}
-.out:empty{display:none}.note{color:#445;font-size:.95rem}footer{color:#445;font-size:.95rem}
+.out:empty{display:none}.note{color:#445;font-size:.95rem}.out .warn{color:#8a1c1c;font-weight:600}footer{color:#445;font-size:.95rem}

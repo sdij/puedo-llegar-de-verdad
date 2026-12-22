@@ -29,6 +29,7 @@ jobs:
       issues: write
     outputs:
       promoted: ${{ steps.result.outputs.promoted }}
+      deploy: ${{ steps.persist.outputs.deploy }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,43 +85,80 @@ jobs:
             data/quarantine/
           if-no-files-found: ignore
           retention-days: 90
-      - name: Validar y commitear solo datos promovidos válidos no normativos
-        if: steps.result.outputs.promoted == 'true'
+      - name: Persistir datos o metadatos de estado
+        id: persist
+        if: steps.result.outputs.outcome != ''
         env:
           LAYER: ${{ steps.layer.outputs.layer }}
+          OUTCOME: ${{ steps.result.outputs.outcome }}
+          PROMOTED: ${{ steps.result.outputs.promoted }}
         run: |
-          npm test
-          npm run build
+          set -euo pipefail
+          echo "deploy=false" >> "$GITHUB_OUTPUT"
+          deploy=false
+          if [ "$PROMOTED" = "true" ]; then
+            npm test
+            npm run build
+          else
+            npm run validate
+            # El changelog solo se versiona en promociones. En cuarentena el
+            # detalle queda en el artefacto y en la issue; no commiteamos estado.
+            git checkout -- data/changelog.json 2>/dev/null || true
+            if [ "$OUTCOME" != "first-check" ]; then
+              git checkout -- data/state.json 2>/dev/null || true
+            fi
+          fi
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/current data/state.json data/changelog.json
-          if git diff --cached --quiet; then echo "Sin cambios que commitear"; exit 0; fi
+          if [ "$PROMOTED" = "true" ]; then
+            git add data/current data/state.json data/changelog.json
+            deploy=true
+          else
+            if ! git diff --quiet -- data/current/manifest.json; then
+              git add data/current/manifest.json
+              deploy=true
+            fi
+            if [ "$OUTCOME" = "first-check" ]; then
+              git add data/state.json
+            fi
+          fi
+
+          if git diff --cached --quiet; then
+            echo "Sin cambios que commitear"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$PROMOTED" = "true" ]; then
+            msg="Datos: actualización validada de $LAYER [skip ci]"
+          else
+            msg="Datos: actualizar estado de $LAYER [$OUTCOME] [skip ci]"
+          fi
           # [skip ci] evita que este commit dispare deploy.yml otra vez; el despliegue
           # lo hace el job deploy de este mismo workflow, una sola vez.
-          git commit -m "Datos: actualización validada de $LAYER [skip ci]"
+          git commit -m "$msg"
           git push origin HEAD:main
-      - name: "No promover: revertir marcas locales y abrir/actualizar issue"
-        if: steps.result.outputs.quarantined == 'true' || steps.result.outputs.failures != '0'
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+      - name: "No promover: abrir/actualizar issue de revisión"
+        if: steps.result.outputs.quarantined == 'true' || (steps.result.outputs.failures != '0' && steps.result.outputs.promoted != 'true')
         env:
           GH_TOKEN: ${{ github.token }}
           LAYER: ${{ steps.layer.outputs.layer }}
           OUTCOME: ${{ steps.result.outputs.outcome }}
         run: |
-          # La última versión buena sigue publicada: no se commitea manifest stale,
-          # estado ni cuarentena. El detalle queda en el artefacto y en la issue.
-          git checkout -- data/current data/state.json data/changelog.json 2>/dev/null || true
-          title="Datos $LAYER: revisión pendiente ($OUTCOME)"
+          title="Datos $LAYER: revisión pendiente"
           reason=$(jq -r '.reason // "Sin detalle"' update-report.json)
-          body=$(printf 'La comprobación automática de **%s** no ha promovido datos.\n\n- Resultado: `%s`\n- Motivo: %s\n- Ejecución: %s\n\nLa web sigue sirviendo la última versión verificada. Revisa el artefacto `informe-%s-%s` (update-report.json) y, si procede, prepara un JSON candidato y relanza este workflow con `candidate_dir`. Los cambios normativos de Cuidados requieren revisión humana antes de aplicarse.\n' "$LAYER" "$OUTCOME" "$reason" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$LAYER" "$GITHUB_RUN_ID")
+          body=$(printf 'La comprobación automática de **%s** no ha promovido datos.\n\n- Resultado: `%s`\n- Motivo: %s\n- Ejecución: %s\n\nLa web mantiene la última versión verificada y muestra el aviso de actualización pendiente. Revisa el artefacto `informe-%s-%s` (update-report.json) y, si procede, prepara un JSON candidato y relanza este workflow con `candidate_dir`. Los cambios normativos de Cuidados requieren revisión humana antes de aplicarse.\n' "$LAYER" "$OUTCOME" "$reason" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$LAYER" "$GITHUB_RUN_ID")
           existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
+            gh issue edit "$existing" --body "$body"
           else
             gh issue create --title "$title" --body "$body"
           fi
   deploy:
     needs: update
-    if: needs.update.outputs.promoted == 'true'
+    if: needs.update.outputs.deploy == 'true'
     permissions:
       contents: read
       pages: write
