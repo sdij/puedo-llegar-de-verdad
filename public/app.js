@@ -90,7 +90,7 @@ selectTab(tabs[0]);
 $("t-go").addEventListener("click", () => {
   try {
     const r = planTransport(requireData(), { origin: $("t-origin").value, destination: $("t-dest").value,
-      dayType: $("t-day").value, arriveBy: $("t-time").value,
+      dayType: $("t-day").value, season: $("t-season").value, arriveBy: $("t-time").value,
       durationMin: numberInput("t-dur", "la duración de la cita", 5),
       marginMin: numberInput("t-margin", "el margen", 0) });
     const verdictLabels = { "llegas-y-vuelves": "Llegas y vuelves", "ida-verificada": "Llegas; vuelta por verificar",

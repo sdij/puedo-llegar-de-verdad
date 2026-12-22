@@ -17,10 +17,17 @@ const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isText = (v) => typeof v === "string" && v.trim().length > 0;
 const isNum = (v, min = -Infinity, max = Infinity) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 const isInt = (v, min = 0, max = Infinity) => Number.isInteger(v) && v >= min && v <= max;
-const isDate = (v) => isText(v) && !Number.isNaN(Date.parse(v));
+const isDate = (v) => {
+  if (!isText(v) || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [year, month, day] = v.split("-").map(Number);
+  if (month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return day <= daysInMonth;
+};
 const isUrl = (v) => isText(v) && /^https?:\/\//.test(v);
 const clockMinutes = (token) => {
-  const m = /^(\d{1,2}):(\d{2})[a-z]?$/.exec(token);
+  const m = /^(\d{1,2}):(\d{2})[a-z]?$/.exec(String(token).trim());
   if (!m) return null;
   const h = Number(m[1]);
   const min = Number(m[2]);
@@ -117,6 +124,8 @@ if (t) {
   checkScheduleTable("transporte.schedules.cercedaMoncloa672A", t.schedules?.cercedaMoncloa672A,
     ["laborable:oct-jun", "laborable:jul-sep", "laborable:agosto", "sabado", "domingo"]);
   checkScheduleTable("transporte.schedules.moncloaCerceda672", t.schedules?.moncloaCerceda672,
+    ["laborable:oct-jun", "laborable:jul-sep", "laborable:agosto", "sabado", "domingo"]);
+  checkScheduleTable("transporte.schedules.moncloaCerceda672A", t.schedules?.moncloaCerceda672A,
     ["laborable:oct-jun", "laborable:jul-sep", "laborable:agosto", "sabado", "domingo"]);
   for (const key of ["colmenarCollado720", "colladoColmenar720"]) {
     const table = t.schedules?.[key];

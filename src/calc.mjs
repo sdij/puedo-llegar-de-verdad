@@ -8,14 +8,17 @@ export const fmt = (min) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
 export const parseTime = (s) => {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(String(s).trim());
+  const match = /^(\d{1,2}):(\d{2})[a-z]?$/.exec(String(s).trim());
   if (!match) throw new Error(`Hora inválida: ${s}. Usa formato HH:MM.`);
   const h = Number(match[1]);
   const m = Number(match[2]);
   if (m > 59 || h > 24 || (h === 24 && m !== 0)) throw new Error(`Hora inválida: ${s}. Usa formato HH:MM.`);
   return h * 60 + m;
 };
-export const dur = (min) => min < 60 ? `${Math.round(min)} min` : `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, "0")} min`;
+export const dur = (min) => {
+  const total = Math.round(Number(min));
+  return total < 60 ? `${total} min` : `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")} min`;
+};
 
 function travelTemplate(t, origin, hospital) {
   if (origin === "cerceda" && t.cercedaHospitalTravel[hospital]) {
@@ -70,18 +73,23 @@ function knownReturnDepartures(t, origin, destination, dayType, season, tpl) {
   if (origin === "cerceda" && (destination === "fjd" || destination === "clinico" || destination === "moncloa")) {
     const key = dayType === "laborable" ? `laborable:${season}` : dayType;
     const walk = destination === "moncloa" ? 0 : (tpl.walkMin ?? 7);
-    return (t.schedules.moncloaCerceda672?.[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + 58, readyMin: walk }));
+    const a = (t.schedules.moncloaCerceda672?.[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + 58, readyMin: walk }));
+    const b = (t.schedules.moncloaCerceda672A?.[key] ?? []).map((dep) => ({ line: "672A", dep, arr: dep + 58, readyMin: walk }));
+    return [...a, ...b].sort((x, y) => x.dep - y.dep);
   }
   return null;
 }
 
-function validateTransportInput(data, t, { origin, destination, dayType, arriveBy, durationMin, marginMin }) {
+const SEASONS = ["oct-jun", "jul-sep", "agosto"];
+
+function validateTransportInput(data, t, { origin, destination, dayType, arriveBy, durationMin, marginMin, season }) {
   if (!t?.origins?.[origin]) throw new Error(`Origen desconocido: ${origin}`);
   const isHospital = Boolean(data.salud?.hospitals?.[destination]);
   if (!destination || (!isHospital && !t.interchanges?.[destination] && !t.originLines?.[origin]?.[destination])) {
     throw new Error(`Destino desconocido para ${origin}: ${destination}`);
   }
   if (!["laborable", "sabado", "domingo"].includes(dayType)) throw new Error(`Día no válido: ${dayType}`);
+  if (!SEASONS.includes(season)) throw new Error(`Temporada no válida: ${season}. Usa oct-jun, jul-sep o agosto.`);
   if (!Number.isFinite(durationMin) || durationMin < 0) throw new Error("La duración de la cita debe ser un número positivo.");
   if (!Number.isFinite(marginMin) || marginMin < 0) throw new Error("El margen debe ser un número positivo.");
   return parseTime(arriveBy);
@@ -90,7 +98,7 @@ function validateTransportInput(data, t, { origin, destination, dayType, arriveB
 export function planTransport(data, { origin = "cerceda", destination, dayType = "laborable",
   arriveBy = "10:00", durationMin = 60, marginMin = 15, season = "oct-jun" } = {}) {
   const t = data.transporte;
-  const target = validateTransportInput(data, t, { origin, destination, dayType, arriveBy, durationMin, marginMin });
+  const target = validateTransportInput(data, t, { origin, destination, dayType, arriveBy, durationMin, marginMin, season });
   const isHospital = Boolean(data.salud.hospitals[destination]);
   const tpl = isHospital ? travelTemplate(t, origin, destination)
     : { route: t.originLines[origin]?.[destination] ?? "Ruta por verificar",
@@ -151,7 +159,7 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
   }
 
   return {
-    origin, destination, dayType, exact,
+    origin, destination, dayType, season, exact,
     verdict,
     headline,
     route: tpl.route, oneWayMin: tpl.oneWayMin, oneWayRange: tpl.oneWayRange,
@@ -169,7 +177,7 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
       ...(noReturn ? ["No hay vuelta verificada tras la cita: revisa la última vuelta y valora otro medio."] : []),
       ...(weekendUnverified ? ["Horario de fin de semana por verificar: estimación ≈, sin veredicto firme."] : []),
       ...(poco ? ["Verificado, pero poco razonable: más de ~2 h por trayecto o 3+ transbordos."] : []),
-      "24 y 31 de diciembre: no uses el horario laborable como garantía; 25 de diciembre y 1 de enero, usa domingo/festivo con cautela.",
+      "Festivos locales o autonómicos: no uses el horario laborable como garantía; 24 y 31 de diciembre, usa cautela; 25 de diciembre y 1 de enero, usa domingo/festivo con cautela.",
     ],
   };
 }
@@ -179,7 +187,10 @@ const WEIGHTS = { espera: { perHour: 0.8, perTransfer: 0.75, gapFactor: 0.5, lon
   viaje: { perHour: 3.5, perTransfer: 3, gapFactor: 2, longFactor: 2 } };
 
 export function rankHealth(data, { origin = "cerceda", healthCase = "traumatologia", preference = "equilibrio" } = {}) {
-  const w = WEIGHTS[preference] ?? WEIGHTS.equilibrio;
+  if (!data.transporte?.origins?.[origin]) throw new Error(`Origen desconocido: ${origin}`);
+  if (!data.salud?.cases?.[healthCase]) throw new Error(`Caso de salud desconocido: ${healthCase}`);
+  if (!Object.keys(WEIGHTS).includes(preference)) throw new Error(`Preferencia no válida: ${preference}`);
+  const w = WEIGHTS[preference];
   const gapLoad = (g) => (g <= 15 ? 0 : g <= 30 ? 1 : g <= 45 ? 1.75 : g <= 60 ? 2.5 : 4) * w.gapFactor;
   const longLoad = (m) => (m > 120 ? 6 : m > 105 ? 3 : 0) * w.longFactor;
   return data.salud.waits.filter((r) => r.healthCase === healthCase).map((r) => {
@@ -207,8 +218,17 @@ const NEARBY_CENTERS = {
   guadarrama: ["Guadarrama", "Collado Villalba"],
 };
 
+const CARE_PHASES = ["sin-solicitar", "solicitado", "valorado"];
+const CARE_GRADES = ["desconocido", "I", "II", "III", "III+"];
+const CARE_PREFERENCES = ["no-sabe", "cerca", "publica"];
+
 export function carePlan(data, { origin = "cerceda", phase = "sin-solicitar", grade = "desconocido",
   livesAlone = true, preference = "no-sabe" } = {}) {
+  if (!data.transporte?.origins?.[origin]) throw new Error(`Origen desconocido: ${origin}`);
+  if (!CARE_PHASES.includes(phase)) throw new Error(`Fase no válida: ${phase}`);
+  if (!CARE_GRADES.includes(grade)) throw new Error(`Grado no válido: ${grade}`);
+  if (typeof livesAlone !== "boolean") throw new Error("livesAlone debe ser booleano.");
+  if (!CARE_PREFERENCES.includes(preference)) throw new Error(`Preferencia no válida: ${preference}`);
   const care = data.transporte.origins[origin]?.care ?? {};
   const steps = [];
   const knownGrade = ["I", "II", "III", "III+"].includes(grade);

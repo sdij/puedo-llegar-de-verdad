@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { fmt, parseTime, planTransport, rankHealth, carePlan } from "../src/calc.mjs";
+import { fmt, parseTime, dur, planTransport, rankHealth, carePlan } from "../src/calc.mjs";
 
 const load = async (n) => JSON.parse(await readFile(new URL(`../data/current/${n}.json`, import.meta.url), "utf8"));
 const data = { manifest: await load("manifest"), transporte: await load("transporte"),
@@ -73,17 +73,47 @@ test("corredor sin expediciones verificadas devuelve por-verificar", () => {
 test("entradas de transporte inválidas lanzan errores en español", () => {
   assert.throws(() => planTransport(data, { origin: "nope", destination: "fjd" }), /Origen desconocido/);
   assert.throws(() => planTransport(data, { origin: "cerceda", destination: "nope" }), /Destino desconocido/);
+  assert.throws(() => planTransport(data, { origin: "cerceda", destination: "fjd", season: "invierno" }), /Temporada no válida/);
   assert.throws(() => planTransport(data, { origin: "cerceda", destination: "fjd", arriveBy: "25:00" }), /Hora inválida/);
   assert.throws(() => planTransport(data, { origin: "cerceda", destination: "fjd", durationMin: -1 }), /duración/);
   assert.throws(() => planTransport(data, { origin: "cerceda", destination: "fjd", marginMin: -1 }), /margen/);
+  assert.throws(() => rankHealth(data, { origin: "nope" }), /Origen desconocido/);
+  assert.throws(() => rankHealth(data, { healthCase: "nope" }), /Caso de salud desconocido/);
+  assert.throws(() => rankHealth(data, { preference: "nope" }), /Preferencia no válida/);
+  assert.throws(() => carePlan(data, { origin: "nope" }), /Origen desconocido/);
+  assert.throws(() => carePlan(data, { phase: "nope" }), /Fase no válida/);
+  assert.throws(() => carePlan(data, { grade: "IV" }), /Grado no válido/);
+  assert.throws(() => carePlan(data, { livesAlone: "si" }), /livesAlone/);
+  assert.throws(() => carePlan(data, { preference: "nope" }), /Preferencia no válida/);
 });
-test("fmt y parseTime validan y normalizan horas", () => {
+test("la temporada laborable cambia los horarios recomendados", () => {
+  const oct = planTransport(data, { origin: "cerceda", destination: "moncloa", arriveBy: "10:02", season: "oct-jun" });
+  const jul = planTransport(data, { origin: "cerceda", destination: "moncloa", arriveBy: "10:02", season: "jul-sep" });
+  assert.equal(oct.recommended.dep, "8:10");
+  assert.equal(oct.season, "oct-jun");
+  assert.equal(jul.recommended.dep, "8:45");
+  assert.equal(jul.season, "jul-sep");
+});
+test("última vuelta 672A a las 23:00 desde Moncloa", () => {
+  const r = planTransport(data, { origin: "cerceda", destination: "fjd", arriveBy: "22:00", durationMin: 40 });
+  assert.equal(r.verdict, "llegas-y-vuelves");
+  assert.equal(r.firstReturn.line, "672A");
+  assert.equal(r.firstReturn.dep, "23:00");
+  assert.equal(r.firstReturn.arr, "23:58");
+});
+test("fmt, parseTime y dur validan y normalizan horas", () => {
   assert.equal(parseTime("09:05"), 545);
   assert.equal(parseTime("7:28"), 448);
+  assert.equal(parseTime("7:28e"), 448);
   assert.equal(parseTime("24:00"), 1440);
   assert.throws(() => parseTime("24:01"), /Hora inválida/);
   assert.throws(() => parseTime("9:60"), /Hora inválida/);
   assert.throws(() => parseTime("9:5"), /Hora inválida/);
+  assert.throws(() => parseTime("7:28E"), /Hora inválida/);
   assert.equal(fmt(448), "7:28");
   assert.equal(fmt(1440), "0:00");
+  assert.equal(dur(59), "59 min");
+  assert.equal(dur(59.6), "1 h 00 min");
+  assert.equal(dur(60), "1 h 00 min");
+  assert.equal(dur(119.6), "2 h 00 min");
 });

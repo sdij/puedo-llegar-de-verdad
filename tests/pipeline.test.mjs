@@ -75,6 +75,25 @@ test("validación rechaza dato corrupto", async () => {
   assert.match(r.stderr, /fuera de rango/);
 });
 
+test("validación rechaza fechas imposibles y horas con sufijo inválido", async () => {
+  const dateDir = await makeCandidate("salud", undefined, (m) => {
+    m.version = "2026-02-30";
+    m.layers.salud.dataDate = "1";
+  });
+  const dateResult = spawnSync(process.execPath, ["scripts/validate.mjs", dateDir], { cwd: root, encoding: "utf8" });
+  assert.equal(dateResult.status, 1);
+  assert.match(dateResult.stderr, /manifest: version inválida/);
+  assert.match(dateResult.stderr, /manifest\.salud: dataDate inválida/);
+
+  const clockDir = await makeCandidate("transporte", (t) => {
+    const line = Object.keys(t.schedules.lines)[0];
+    t.schedules.lines[line].laborable["oct-jun"] += " 7:28A";
+  });
+  const clockResult = spawnSync(process.execPath, ["scripts/validate.mjs", clockDir], { cwd: root, encoding: "utf8" });
+  assert.equal(clockResult.status, 1);
+  assert.match(clockResult.stderr, /hora inválida 7:28A/);
+});
+
 test("first-check persiste baseline y no-change no modifica datos", async () => {
   const rootDir = await makeRoot();
   await writeFile(path.join(rootDir, "data/state.json"), JSON.stringify({ sources: {} }, null, 2));
