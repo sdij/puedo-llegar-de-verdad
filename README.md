@@ -16,8 +16,9 @@ workflow de despliegue.
 
 - `npm run build` (`scripts/build.mjs`) valida los datos y genera `dist/` con
   la UI (`public/`), el motor (`src/calc.mjs`), `data/current/*.json` +
-  `data/manifest.json`, manifest PWA, service worker y `.nojekyll`. Si existe
-  un archivo `CNAME` en la raíz, también se copia.
+  `data/manifest.json`, manifest PWA, service worker con versión de caché
+  estampada por build y `.nojekyll`. Si existe un archivo `CNAME` en la raíz,
+  también se copia.
 - Todas las rutas son **relativas**, así que la misma build funciona en
   `https://usuario.github.io/repo/` y en un dominio propio en la raíz.
 - La UI lee el JSON al abrir y muestra banner con fecha/fuente por capa. Si
@@ -39,13 +40,17 @@ Resultados posibles de una comprobación:
 - **Cambio válido no normativo promovido** (solo con JSON candidato ya
   extraído y validado): tests + build, commit de `data/current`,
   `data/state.json` y `data/changelog.json` con `[skip ci]` para no disparar
-  otro despliegue, y despliegue a Pages una sola vez desde este workflow.
+  otro despliegue (con reintentos de push y rebase si main avanzó), y
+  despliegue a Pages una sola vez desde este workflow. La promoción es
+  atómica con rollback, copia solo la capa validada y reconstruye el manifest
+  desde la versión actual sin confiar en el manifest candidato.
 - **Cuarentena, candado normativo o fuente caída:** no se promueven datos; se
   marca la capa como `stale` en `data/current/manifest.json` (solo metadatos,
   sin tocar el JSON bueno) y se commitea ese aviso para que la web lo muestre.
   No se commitean `data/state.json` ni `data/changelog.json` en ese caso. El
   informe queda como artefacto de la ejecución (90 días) y se abre o actualiza
-  una issue «Datos \<capa\>: revisión pendiente» para que una persona lo revise.
+  una issue «Datos \<capa\>: revisión pendiente» para que una persona lo revise;
+  cuando la capa se recupera, el workflow cierra la issue automáticamente.
 - **Cambio normativo de Cuidados:** la fuente normativa (guía y sede) y
   cualquier cambio fuera de `waitingLists`/metadatos permitidos van siempre a
   cuarentena, aunque el candidato solo modifique listas.
@@ -116,14 +121,17 @@ npm start           # solo vista previa local con Node; producción es estática
 ```
 
 Casos verificados en tests: Cerceda→Fundación Jiménez Díaz estar 9:00
-(672A 7:28, llegada ≈8:33); Colmenar Viejo→La Paz 10:00 (726 9:10, ≈9:39);
+(672A 7:28, llegada ≈8:33; vuelta verificada 672 10:20→≈11:18 →
+`llegas-y-vuelves`); Colmenar Viejo→La Paz 10:00 (726 9:10, ≈9:39, vuelta
+por verificar → `ida-verificada`); cita tardía sin vuelta → `sin-vuelta`;
 margen insuficiente → `no-llegas`; corredor sin expediciones verificadas →
 `por-verificar`; entradas inválidas con error en español; traumatología desde
 Cerceda con Villalba primero (25,6); Cuidados sin solicitar viviendo sola
-(Mancomunidad Las Cañadas, S13, teleasistencia); pipeline con `fetch`
-simulado en directorios temporales (first-check, no-change, cuarentena,
-stale, dry-run, promoción de listas y bloqueo normativo); build con rutas
-relativas para subruta de Pages.
+(Mancomunidad Las Cañadas, S13, teleasistencia, centros filtrados por
+municipio cercano, cuantías y horas); pipeline con `fetch` simulado en
+directorios temporales (first-check, no-change, cuarentena, stale, dry-run,
+promoción de listas, bloqueo normativo y manifest candidato no confiable);
+build con rutas relativas y service worker versionado para subruta de Pages.
 
 Para promover un candidato extraído a mano en local:
 `node scripts/update.mjs transporte --candidate candidatos/transporte`
@@ -134,8 +142,9 @@ workflow manual «Actualizar datos abiertos» y el campo `candidate_dir`.
 ## Rollback
 
 - **Datos:** cada promoción guarda copia en `data/versions/backup-<fecha>-<capa>`
-  en local; en GitHub, el historial de commits de `data/current` es el
-  rollback: revierte el commit de datos y el push a `main` redespliega.
+  en local (ignorada por git); en GitHub, el historial de commits de
+  `data/current` es el rollback: revierte el commit de datos y el push a
+  `main` redespliega.
 - **Web:** revierte el commit que rompió el build; Pages sirve el último
   despliegue bueno hasta que uno nuevo termine bien.
 - La versión inicial de datos también está en `data/versions/2026-12-21/`
