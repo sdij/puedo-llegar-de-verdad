@@ -7,8 +7,10 @@ y sin guardar datos de visitantes.
 
 **Elección de Sergio:** despliegue estático con GitHub Actions y GitHub Pages.
 No hay servidor Node en producción: Actions construye `dist/` y Pages sirve
-HTML, JS y JSON. Nada está publicado todavía; los pasos con cuenta de GitHub
-los tiene que hacer Sergio (abajo).
+HTML, JS y JSON. El repositorio está en
+https://github.com/sdij/puedo-llegar-de-verdad; la publicación en Pages se
+activa una sola vez en *Settings → Pages → Source: GitHub Actions* y el primer
+workflow de despliegue.
 
 ## Cómo funciona
 
@@ -38,10 +40,17 @@ Resultados posibles de una comprobación:
   extraído y validado): tests + build, commit de `data/current`,
   `data/state.json` y `data/changelog.json` con `[skip ci]` para no disparar
   otro despliegue, y despliegue a Pages una sola vez desde este workflow.
-- **Cambio sin candidato, cambio normativo/cuarentena o fuente caída:** no se
-  promueve ni se commitea nada; la web sigue con la última versión buena. El
+- **Cuarentena, candado normativo o fuente caída:** no se promueven datos; se
+  marca la capa como `stale` en `data/current/manifest.json` (solo metadatos,
+  sin tocar el JSON bueno) y se commitea ese aviso para que la web lo muestre.
+  No se commitean `data/state.json` ni `data/changelog.json` en ese caso. El
   informe queda como artefacto de la ejecución (90 días) y se abre o actualiza
   una issue «Datos \<capa\>: revisión pendiente» para que una persona lo revise.
+- **Cambio normativo de Cuidados:** la fuente normativa (guía y sede) y
+  cualquier cambio fuera de `waitingLists`/metadatos permitidos van siempre a
+  cuarentena, aunque el candidato solo modifique listas.
+- **Primera comprobación (`first-check`):** guarda el baseline de hashes en
+  `data/state.json` sin modificar los datos publicados.
 
 ### Qué se actualiza solo y qué sigue semiautomático
 
@@ -49,7 +58,7 @@ Resultados posibles de una comprobación:
 |---|---|---|---|
 | Transporte | Diario | Detectar cambios en GTFS/PDF CRTM por hash y avisar con issue | Regenerar horarios: el GTFS de interurbanos es parcial (sin 720/724 completas) y los PDF exigen extracción; hace falta preparar un JSON candidato, validarlo y relanzar el workflow manual con `candidate_dir` |
 | Salud | Semanal | Detectar nuevo corte en las páginas oficiales y avisar | Extraer demora por hospital/caso: no hay API estable localizada para ese detalle; candidato asistido igual que Transporte |
-| Cuidados | Mensual | Detectar cambios en listas y guía y avisar | Listas: candidato validable. Cuantías, copagos, plazos y derechos: **cuarentena normativa**, nunca se autoaplican; revisión humana siempre |
+| Cuidados | Mensual | Detectar cambios en listas y guía y avisar; promover un candidato que solo cambie `waitingLists` y metadatos permitidos | Cuantías, copagos, plazos, derechos, corredores y centros: **cuarentena normativa**, nunca se autoaplican; revisión humana siempre |
 
 Es decir: la app **nunca sirve datos viejos como si fueran nuevos**; o están
 actualizados y validados, o el banner dice la fecha y que hay actualización
@@ -57,41 +66,30 @@ pendiente, y la issue deja constancia para revisarlo.
 
 ## Pasos que solo puede hacer Sergio con su cuenta de GitHub
 
-1. **Crear el repositorio** en github.com (botón *New*). Nombre sugerido:
-   `puedo-llegar-de-verdad`. Puede ser público o privado según el plan;
-   comprueba en el momento si Pages con repo privado requiere plan de pago.
-   No inicialices con README si vas a subir este código tal cual.
-2. **Subir el código.** Dos vías:
-   - Web: en el repo vacío, *uploading an existing file*, descomprime el ZIP
-     en tu ordenador y arrastra **el contenido** de la carpeta (incluida la
-     carpeta oculta `.github`, imprescindible para Actions). Ojo: la subida web
-     puede saltarse carpetas ocultas; comprueba que `.github/workflows/`
-     aparece en el repo.
-   - Git (recomendado): descomprime el ZIP, entra en la carpeta y ejecuta
-     `git init -b main`, `git add .`, `git commit -m "Beta inicial"`,
-     `git remote add origin https://github.com/TU-USUARIO/puedo-llegar-de-verdad.git`
-     y `git push -u origin main`.
-3. **Activar Pages:** en el repo, *Settings → Pages → Build and deployment →
-   Source: **GitHub Actions***. No elijas «Deploy from a branch».
-4. **Comprobar el primer despliegue:** pestaña *Actions* → workflow
+El repositorio ya existe en `sdij/puedo-llegar-de-verdad`. Quedan los pasos
+de publicación y operación:
+
+1. **Activar Pages** (si aún no está): en el repo, *Settings → Pages → Build and
+   deployment → Source: **GitHub Actions***. No elijas «Deploy from a branch».
+2. **Comprobar el despliegue:** pestaña *Actions* → workflow
    «Desplegar en GitHub Pages». Al terminar, la URL será
-   `https://TU-USUARIO.github.io/puedo-llegar-de-verdad/`
+   `https://sdij.github.io/puedo-llegar-de-verdad/`
    (también aparece en *Settings → Pages* y en el job de despliegue).
-5. **Probar la URL real** en el móvil: Transporte Cerceda → Fundación Jiménez
+3. **Probar la URL real** en el móvil: Transporte Cerceda → Fundación Jiménez
    Díaz para estar a las 9:00 debe recomendar la 672A de las 7:28.
-6. **QR y difusión, solo con la URL real ya funcionando:** genera el QR sobre
+4. **QR y difusión, solo con la URL real ya funcionando:** genera el QR sobre
    esa dirección exacta (la propia beta tiene sección «Difundir la beta» para
    pegarla y obtener QR, texto de WhatsApp y cartel). No imprimas QR de una
    URL prevista: si cambia el usuario o el nombre del repo, el QR muere.
-7. **Dominio propio (opcional, después):** compra el dominio donde quieras,
+5. **Dominio propio (opcional, después):** compra el dominio donde quieras,
    crea un archivo `CNAME` en la raíz del repo con solo el dominio
    (p. ej. `puedollegar.example.org`), configúralo también en
    *Settings → Pages → Custom domain*, apunta el DNS según indique GitHub
-   (CNAME a `TU-USUARIO.github.io` para subdominio) y activa *Enforce HTTPS*
+   (CNAME a `sdij.github.io` para subdominio) y activa *Enforce HTTPS*
    cuando el certificado esté listo. El build copia `CNAME` a `dist/`
    automáticamente. Si ya repartiste QR con la URL de github.io, seguirá
    funcionando; el QR nuevo debería usar el dominio.
-8. **Revisión de cuarentena:** decide quién mira las issues
+6. **Revisión de cuarentena:** decide quién mira las issues
    «Datos …: revisión pendiente» y con qué aviso (GitHub notifica por correo
    a quien siga el repo). Sin esa revisión, un cambio de horarios o de listas
    se detecta y se avisa, pero no se aplica solo.
@@ -119,13 +117,18 @@ npm start           # solo vista previa local con Node; producción es estática
 
 Casos verificados en tests: Cerceda→Fundación Jiménez Díaz estar 9:00
 (672A 7:28, llegada ≈8:33); Colmenar Viejo→La Paz 10:00 (726 9:10, ≈9:39);
-traumatología desde Cerceda con Villalba primero (25,6); Cuidados sin
-solicitar viviendo sola (Mancomunidad Las Cañadas, S13, teleasistencia);
-build con rutas relativas para subruta de Pages.
+margen insuficiente → `no-llegas`; corredor sin expediciones verificadas →
+`por-verificar`; entradas inválidas con error en español; traumatología desde
+Cerceda con Villalba primero (25,6); Cuidados sin solicitar viviendo sola
+(Mancomunidad Las Cañadas, S13, teleasistencia); pipeline con `fetch`
+simulado en directorios temporales (first-check, no-change, cuarentena,
+stale, dry-run, promoción de listas y bloqueo normativo); build con rutas
+relativas para subruta de Pages.
 
 Para promover un candidato extraído a mano en local:
 `node scripts/update.mjs transporte --candidate candidatos/transporte`
-(valida esquema/rangos y guarda copia previa). En GitHub, lo mismo con el
+(valida esquema/rangos, aplica la política de la capa y guarda copia previa).
+Usa `--dry-run` para comprobar sin escribir nada. En GitHub, lo mismo con el
 workflow manual «Actualizar datos abiertos» y el campo `candidate_dir`.
 
 ## Rollback
@@ -140,6 +143,6 @@ workflow manual «Actualizar datos abiertos» y el campo `candidate_dir`.
 
 ## Pendiente de Sergio
 
-1. Crear la cuenta/repositorio y subir el código (pasos 1-4).
-2. Decidir dominio propio o quedarse con `usuario.github.io/repo` para el QR.
+1. Confirmar que Pages está activo y que el primer despliegue funciona.
+2. Decidir dominio propio o quedarse con `sdij.github.io/puedo-llegar-de-verdad` para el QR.
 3. Quién revisa las issues de cuarentena y prepara candidatos semiautomáticos.

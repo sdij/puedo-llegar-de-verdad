@@ -35,19 +35,25 @@ document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () 
   for (const t of ["transporte", "salud", "cuidados"]) $(`tab-${t}`).hidden = t !== b.dataset.tab;
 }));
 $("t-go").addEventListener("click", () => {
-  const r = planTransport(data, { origin: $("t-origin").value, destination: $("t-dest").value,
-    dayType: $("t-day").value, arriveBy: $("t-time").value,
-    durationMin: Number($("t-dur").value), marginMin: Number($("t-margin").value) });
-  $("t-out").innerHTML = `<h2>${esc(r.headline)}</h2>
-    <p><strong>Ruta:</strong> ${esc(r.route)} · ≈${r.oneWayMin} min por trayecto (${r.oneWayRange[0]}-${r.oneWayRange[1]}), ${r.transfers} transbordo(s). Riesgo si pierdes el autobús: ${esc(r.risk)}.</p>
-    <p><strong>Llegada:</strong> ${esc(r.arrivalStop)}${r.walkMin ? ` · paseo ≈${r.walkMin} min` : ""}</p>
-    <p><strong>Primera vuelta tras la cita:</strong> salir ≈${r.firstReturn.dep}, llegar ≈${r.firstReturn.arr}. <strong>Última vuelta útil:</strong> ${esc(r.lastReturnText)}</p>
-    <p>${esc(r.criticalText)}</p><ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+  try {
+    const r = planTransport(data, { origin: $("t-origin").value, destination: $("t-dest").value,
+      dayType: $("t-day").value, arriveBy: $("t-time").value,
+      durationMin: Number($("t-dur").value), marginMin: Number($("t-margin").value) });
+    const verdictLabels = { "llegas-y-vuelves": "Llegas y vuelves", "no-llegas": "No llegas con el margen pedido", "por-verificar": "Por verificar" };
+    $("t-out").innerHTML = `<h2>${esc(r.headline)}</h2>
+      <p class="note"><strong>Resultado:</strong> ${esc(verdictLabels[r.verdict] ?? r.verdict)}</p>
+      <p><strong>Ruta:</strong> ${esc(r.route)} · ≈${esc(r.oneWayMin)} min por trayecto (${esc(r.oneWayRange[0])}-${esc(r.oneWayRange[1])}), ${esc(r.transfers)} transbordo(s). Riesgo si pierdes el autobús: ${esc(r.risk)}.</p>
+      <p><strong>Llegada:</strong> ${esc(r.arrivalStop)}${r.walkMin ? ` · paseo ≈${esc(r.walkMin)} min` : ""}</p>
+      <p><strong>Primera vuelta tras la cita:</strong> salir ≈${esc(r.firstReturn.dep)}, llegar ≈${esc(r.firstReturn.arr)}. <strong>Última vuelta útil:</strong> ${esc(r.lastReturnText)}</p>
+      <p>${esc(r.criticalText)}</p><ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+  } catch (e) {
+    $("t-out").innerHTML = `<p class="warn">${esc(e?.message ?? "No se pudo calcular el trayecto.")}</p>`;
+  }
 });
 $("s-go").addEventListener("click", () => {
   const rows = rankHealth(data, { origin: $("s-origin").value, healthCase: $("s-case").value, preference: $("s-pref").value });
-  $("s-out").innerHTML = `<ol>${rows.map((r) => `<li><strong>${esc(r.hospitalName)}</strong> — puntuación ${r.score}
-    (demora media ${r.meanWaitDays} días, ${r.patients} pacientes; viaje ≈${r.oneWayMin} min, ${r.transfers} transbordo(s)${r.status === "verificado-poco-razonable" ? "; poco razonable" : ""})<br><span class="note">${esc(r.route)}</span></li>`).join("")}</ol>`;
+  $("s-out").innerHTML = `<ol>${rows.map((r) => `<li><strong>${esc(r.hospitalName)}</strong> — puntuación ${esc(r.score)}
+    (demora media ${esc(r.meanWaitDays)} días, ${esc(r.patients)} pacientes; viaje ≈${esc(r.oneWayMin)} min, ${esc(r.transfers)} transbordo(s)${r.status === "verificado-poco-razonable" ? "; poco razonable" : ""})<br><span class="note">${esc(r.route)}</span></li>`).join("")}</ol>`;
 });
 $("c-go").addEventListener("click", () => {
   const r = carePlan(data, { origin: $("c-origin").value, phase: $("c-phase").value,
@@ -56,7 +62,7 @@ $("c-go").addEventListener("click", () => {
     ${r.phone ? `<p>Teléfono: ${esc(r.phone)}</p>` : ""}
     <ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
     <h3>Listas oficiales por servicio (${esc(data.manifest.layers.cuidados.cut)})</h3>
-    <ul>${r.waitingLists.map((l) => `<li>${esc(l.label)}: ${l.people.toLocaleString("es-ES")} personas</li>`).join("")}</ul>
+    <ul>${r.waitingLists.map((l) => `<li>${esc(l.label)}: ${esc(Number(l.people).toLocaleString("es-ES"))} personas</li>`).join("")}</ul>
     <h3>Centros cercanos con financiación pública o concertada</h3>
     <ul>${r.centers.map((c) => `<li><strong>${esc(c.name)}</strong> (${esc(c.town)}) — ${esc(c.type)}. ${esc(c.travel)}</li>`).join("")}</ul>
     <ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;

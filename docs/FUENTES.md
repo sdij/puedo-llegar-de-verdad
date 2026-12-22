@@ -26,12 +26,16 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
 
 ## Cuidados — Comunidad de Madrid, dependencia (mensual)
 
-- Listas: https://www.comunidad.madrid/asuntos-sociales/lista-espera-servicios-prestaciones-atencion-dependencia
+- Listas (`cuidados-listas`): https://www.comunidad.madrid/asuntos-sociales/lista-espera-servicios-prestaciones-atencion-dependencia
   (corte actual: 30 de noviembre de 2026)
-- Guía práctica: https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia
-- Trámite: https://sede.comunidad.madrid/prestacion-social/reconocimiento-dependencia
-- Cuantías, copagos, plazos y derechos son **normativos**: cualquier cambio
-  queda en cuarentena para revisión humana, nunca se autoaplica.
+- Guía práctica (`cuidados-normativo`, normativa): https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia
+- Trámite (`cuidados-normativo`, normativa): https://sede.comunidad.madrid/prestacion-social/reconocimiento-dependencia
+- Política de promoción: un candidato solo se promueve si cambia `waitingLists`
+  o los metadatos permitidos (`meta.dataDate`, `meta.cut`, `meta.checkedOn`,
+  `meta.source`, `meta.stale`). Cualquier cambio en cuantías, copagos, plazos,
+  derechos, corredores o centros queda en cuarentena para revisión humana.
+- Un cambio en las fuentes marcadas `normative` fuerza cuarentena aunque el
+  candidato solo modifique listas. Nunca se autoaplican cambios normativos.
 
 ## Atribución
 
