@@ -49,6 +49,14 @@ const checkMeta = (label, meta) => {
   if (meta.cut !== undefined && !isText(meta.cut)) errors.push(`${label}.meta.cut inválido`);
   if (meta.stale !== undefined && typeof meta.stale !== "boolean") errors.push(`${label}.meta.stale debe ser booleano`);
 };
+const checkNotice = (label, notice) => {
+  if (!isObj(notice)) { errors.push(`${label}: falta`); return; }
+  if (!isText(notice.text)) errors.push(`${label}: falta text`);
+  if (!isText(notice.source)) errors.push(`${label}: falta source`);
+  if (!isUrl(notice.url)) errors.push(`${label}: URL inválida`);
+  if (!isDate(notice.dataDate)) errors.push(`${label}.dataDate inválida`);
+  if (!isDate(notice.validFrom)) errors.push(`${label}.validFrom inválida`);
+};
 const checkScheduleTable = (label, table, requiredKeys = []) => {
   if (!isObj(table)) { errors.push(`${label}: falta`); return; }
   for (const key of requiredKeys) if (!(key in table)) errors.push(`${label}: falta ${key}`);
@@ -81,6 +89,7 @@ if (manifest) {
 
 if (t) {
   checkMeta("transporte", t.meta);
+  checkNotice("transporte.notices.holidays", t.notices?.holidays);
   if (!isObj(t.origins) || Object.keys(t.origins).length !== 10) errors.push("transporte: deben ser 10 orígenes");
   else {
     for (const [id, origin] of Object.entries(t.origins)) {
@@ -189,6 +198,7 @@ if (t) {
 
 if (s) {
   checkMeta("salud", s.meta);
+  checkNotice("salud.notices.guarantee180", s.notices?.guarantee180);
   if (!isObj(s.cases) || Object.keys(s.cases).length !== 8) errors.push("salud: deben ser 8 casos");
   for (const [id, v] of Object.entries(s.cases ?? {})) {
     if (!isObj(v) || !["consulta", "prueba", "cirugia"].includes(v.type) || !isText(v.name) || typeof v.guarantee180 !== "boolean")
@@ -220,6 +230,7 @@ if (s) {
 
 if (c) {
   checkMeta("cuidados", c.meta);
+  checkNotice("cuidados.notices.applicationDeadline", c.notices?.applicationDeadline);
   if (!Array.isArray(c.waitingLists) || c.waitingLists.length === 0) errors.push("cuidados: sin listas de espera");
   const waitIds = new Set();
   for (const l of c.waitingLists ?? []) {

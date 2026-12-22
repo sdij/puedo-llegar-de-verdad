@@ -15,6 +15,10 @@ test("build estático con rutas relativas para subruta de GitHub Pages", async (
   const html = await readFile(path.join(out, "index.html"), "utf8");
   const js = await readFile(path.join(out, "app.js"), "utf8");
   assert.doesNotMatch(html, /(?:href|src)="\//);
+  assert.match(html, /http-equiv="Content-Security-Policy"/);
+  assert.match(html, /name="referrer" content="no-referrer"/);
+  assert.doesNotMatch(html, /180 días/);
+  assert.match(js, /notices\?\.guarantee180/);
   assert.doesNotMatch(js, /from "\/|fetch\(`\//);
   assert.match(js, /data\/current\//);
   const sw = await readFile(path.join(out, "sw.js"), "utf8");

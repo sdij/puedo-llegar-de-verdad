@@ -6,7 +6,7 @@ import { access, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { runUpdate } from "../scripts/lib/update-core.mjs";
+import { runUpdate, semanticPayload } from "../scripts/lib/update-core.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const validatorPath = path.join(root, "scripts/validate.mjs");
@@ -92,6 +92,93 @@ test("validación rechaza fechas imposibles y horas con sufijo inválido", async
   const clockResult = spawnSync(process.execPath, ["scripts/validate.mjs", clockDir], { cwd: root, encoding: "utf8" });
   assert.equal(clockResult.status, 1);
   assert.match(clockResult.stderr, /hora inválida 7:28A/);
+});
+
+test("validación exige avisos legales con fuente, fecha y vigencia", async () => {
+  const dir = await makeCandidate("salud", (s) => {
+    delete s.notices.guarantee180.source;
+    s.notices.guarantee180.validFrom = "2026-02-30";
+  });
+  const r = spawnSync(process.execPath, ["scripts/validate.mjs", dir], { cwd: root, encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /salud\.notices\.guarantee180: falta source/);
+  assert.match(r.stderr, /salud\.notices\.guarantee180\.validFrom inválida/);
+});
+
+test("extracción semántica de HTML ignora scripts, estilos y espacios", () => {
+  const plain = semanticPayload(
+    Buffer.from("<html><head><style>.x{color:red}</style><script>nonce=1</script></head><body><p>Hola   mundo</p></body></html>"),
+    "text/html; charset=utf-8",
+  ).toString("utf8");
+  const noisy = semanticPayload(
+    Buffer.from("<html><head><style>.y{color:blue}</style><script>nonce=2</script></head><body><p>Hola mundo</p></body></html>"),
+    "text/html; charset=utf-8",
+  ).toString("utf8");
+  const changed = semanticPayload(Buffer.from("<html><body><p>Adiós mundo</p></body></html>"), "text/html").toString("utf8");
+  assert.equal(plain, noisy);
+  assert.equal(plain, "Hola mundo");
+  assert.notEqual(plain, changed);
+  assert.equal(semanticPayload(Buffer.from("pdf-bytes"), "application/pdf").toString("utf8"), "pdf-bytes");
+});
+
+test("peticiones condicionales: envía If-None-Match y 304 no es cambio ni fallo", async () => {
+  const rootDir = await makeRoot();
+  await writeFile(path.join(rootDir, "data/state.json"), JSON.stringify(await baselineState("salud", "v1"), null, 2));
+  const seen = [];
+  const fetch = async (url, options) => {
+    seen.push(options.headers);
+    return new Response(null, { status: 304, headers: { etag: '"v1"' } });
+  };
+  const before = await snapshot(rootDir);
+  const report = await runUpdate({ root: rootDir, layer: "salud", fetchImpl: fetch, validatorPath, now: "2026-12-22T00:00:00.000Z" });
+  assert.equal(report.outcome, "no-change");
+  assert.equal(report.changes.length, 0);
+  assert.equal(report.failures.length, 0);
+  assert.ok(seen.length === 4);
+  assert.ok(seen.every((h) => h["if-none-match"] === '"v1"'));
+  assert.deepEqual(await snapshot(rootDir), before);
+});
+
+test("HTML con solo cambios de script no se considera cambio; el texto visible sí", async () => {
+  const rootDir = await makeRoot();
+  const htmlFetch = (body) => async (url) => new Response(body(url), {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8", etag: '"h1"' },
+  });
+  const first = await runUpdate({
+    root: rootDir, layer: "salud",
+    fetchImpl: htmlFetch((url) => `<html><script>nonce=${url.length}</script><p>Datos ${url}</p></html>`),
+    validatorPath, now: "2026-12-22T00:00:00.000Z",
+  });
+  assert.equal(first.outcome, "first-check");
+  const noisy = await runUpdate({
+    root: rootDir, layer: "salud",
+    fetchImpl: htmlFetch((url) => `<html><script>nonce=${url.length + 999}</script><p>Datos ${url}</p></html>`),
+    validatorPath, now: "2026-12-22T01:00:00.000Z",
+  });
+  assert.equal(noisy.outcome, "no-change");
+  assert.equal(noisy.changes.length, 0);
+  const changed = await runUpdate({
+    root: rootDir, layer: "salud",
+    fetchImpl: htmlFetch((url) => `<html><script>nonce=${url.length}</script><p>Nuevos datos ${url}</p></html>`),
+    validatorPath, now: "2026-12-22T02:00:00.000Z",
+  });
+  assert.equal(changed.outcome, "quarantine");
+  assert.equal(changed.changes.length, 4);
+});
+
+test("con cobertura incompleta no se comparan cambios parciales", async () => {
+  const rootDir = await makeRoot();
+  await writeFile(path.join(rootDir, "data/state.json"), JSON.stringify(await baselineState("salud", "v1"), null, 2));
+  const config = JSON.parse(await readFile(path.join(rootDir, "config/sources.json"), "utf8"));
+  const brokenUrl = config.sources.find((s) => s.layer === "salud").url;
+  const fetch = async (url) => url === brokenUrl
+    ? new Response("error", { status: 500 })
+    : new Response(Buffer.from(`v2:${url}`), { status: 200 });
+  const report = await runUpdate({ root: rootDir, layer: "salud", fetchImpl: fetch, validatorPath, now: "2026-12-22T00:00:00.000Z" });
+  assert.equal(report.outcome, "source-failure");
+  assert.equal(report.changes.length, 0);
+  assert.equal(report.quarantined, true);
 });
 
 test("first-check persiste baseline y no-change no modifica datos", async () => {
@@ -221,7 +308,7 @@ test("un fallo de fuente bloquea la promoción aunque otra fuente cambie y haya 
   });
   assert.equal(report.promoted, false);
   assert.equal(report.quarantined, true);
-  assert.equal(report.outcome, "quarantine");
+  assert.equal(report.outcome, "source-failure");
   const current = JSON.parse(await readFile(path.join(rootDir, "data/current/salud.json"), "utf8"));
   const original = JSON.parse(await readFile(path.join(root, "data/current/salud.json"), "utf8"));
   assert.deepEqual(current, original);

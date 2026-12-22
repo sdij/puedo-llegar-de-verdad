@@ -101,6 +101,31 @@ test("última vuelta 672A a las 23:00 desde Moncloa", () => {
   assert.equal(r.firstReturn.dep, "23:00");
   assert.equal(r.firstReturn.arr, "23:58");
 });
+test("los avisos legales y fechados salen de los datos versionados", () => {
+  const transport = planTransport(data, { origin: "cerceda", destination: "fjd", arriveBy: "09:00" });
+  assert.ok(transport.warnings.includes(data.transporte.notices.holidays.text));
+  assert.equal(transport.notices[0].source, data.transporte.notices.holidays.source);
+
+  const care = carePlan(data, { origin: "cerceda", phase: "solicitado" });
+  assert.ok(care.steps.includes(data.cuidados.notices.applicationDeadline.text));
+  assert.equal(care.notices.applicationDeadline.validFrom, data.cuidados.notices.applicationDeadline.validFrom);
+});
+
+test("rankHealth y planTransport exponen la confianza del viaje", () => {
+  const verified = rankHealth(data, { origin: "cerceda", healthCase: "traumatologia" });
+  assert.ok(verified.every((r) => r.travelConfidence === "verificado"));
+  const estimated = rankHealth(data, { origin: "guadarrama", healthCase: "traumatologia" });
+  assert.ok(estimated.every((r) => r.travelConfidence === "estimado"));
+
+  const withoutGateway = structuredClone(data);
+  delete withoutGateway.transporte.gatewayTravel.guadarrama;
+  const unknown = rankHealth(withoutGateway, { origin: "guadarrama", healthCase: "traumatologia" });
+  assert.ok(unknown.some((r) => r.travelConfidence === "por-verificar" && r.status === "por-verificar"));
+
+  assert.equal(planTransport(data, { origin: "cerceda", destination: "fjd", arriveBy: "09:00" }).travelConfidence, "verificado");
+  assert.equal(planTransport(data, { origin: "guadarrama", destination: "fjd", arriveBy: "10:00" }).travelConfidence, "estimado");
+});
+
 test("fmt, parseTime y dur validan y normalizan horas", () => {
   assert.equal(parseTime("09:05"), 545);
   assert.equal(parseTime("7:28"), 448);

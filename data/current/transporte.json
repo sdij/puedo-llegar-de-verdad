@@ -5,6 +5,15 @@
     "source": "CRTM, horarios PDF y GTFS de interurbanos",
     "stale": false
   },
+  "notices": {
+    "holidays": {
+      "text": "Festivos locales o autonómicos: no uses el horario laborable como garantía; 24 y 31 de diciembre, usa cautela; 25 de diciembre y 1 de enero, usa domingo/festivo con cautela.",
+      "source": "CRTM, calendario de servicios",
+      "url": "https://www.crtm.es/",
+      "dataDate": "2026-12-21",
+      "validFrom": "2026-12-21"
+    }
+  },
   "origins": {
     "cerceda": {
       "name": "Cerceda",

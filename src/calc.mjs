@@ -25,7 +25,7 @@ function travelTemplate(t, origin, hospital) {
     const u = t.cercedaHospitalTravel[hospital];
     return { route: u.route, oneWayMin: u.oneWayMin, oneWayRange: u.oneWayRange, transfers: u.transfers,
       criticalGapMin: u.criticalGapMin, criticalText: u.criticalText, arrivalStop: u.arrivalStop,
-      walkMin: u.walkMin, status: u.status, uncertaintyDays: u.uncertaintyDays ?? 0,
+      walkMin: u.walkMin, status: u.status, travelConfidence: "verificado", uncertaintyDays: u.uncertaintyDays ?? 0,
       firstArrivalText: u.firstArrivalText, lastReturnText: u.lastReturnText, forTenText: u.forTenText };
   }
   const g = t.gatewayTravel[origin] ?? {};
@@ -40,13 +40,15 @@ function travelTemplate(t, origin, hospital) {
       route: `${leg.route} + ${onward.route}`, gap: onward.gap, uncertainty: onward.uncertainty + 0.5 });
   }
   options.sort((a, b) => a.min - b.min);
+  const hasRoute = options.length > 0;
   const best = options[0] ?? { min: 150, transfers: 3, route: "Ruta por verificar", gap: 60, uncertainty: 1 };
   const oneWay = Math.max(10, best.min);
   return { route: best.route, oneWayMin: oneWay, oneWayRange: [Math.round(oneWay * 0.9), Math.round(oneWay * 1.15)],
     transfers: best.transfers, criticalGapMin: best.gap ?? 45,
     criticalText: "El enlace o la frecuencia del tramo principal manda; confirma en CRTM.",
     arrivalStop: "Parada del hospital (verifica la exacta en CRTM)", walkMin: 5,
-    status: oneWay > 120 || best.transfers >= 3 ? "verificado-poco-razonable" : "verificado",
+    status: hasRoute ? (oneWay > 120 || best.transfers >= 3 ? "verificado-poco-razonable" : "verificado") : "por-verificar",
+    travelConfidence: hasRoute ? "estimado" : "por-verificar",
     uncertaintyDays: best.uncertainty ?? 0.5, firstArrivalText: "Por verificar en CRTM",
     lastReturnText: "Por verificar en CRTM", forTenText: "" };
 }
@@ -105,7 +107,8 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
         oneWayMin: 60, oneWayRange: [50, 75], transfers: 0, criticalGapMin: 45,
         criticalText: "Confirma frecuencia y última vuelta en CRTM.",
         arrivalStop: t.interchanges[destination]?.detail ?? destination, walkMin: 0,
-        status: "verificado", uncertaintyDays: 0.5, lastReturnText: "Por verificar en CRTM" };
+        status: "verificado", travelConfidence: "estimado", uncertaintyDays: 0.5, lastReturnText: "Por verificar en CRTM" };
+  const holidayNotice = t.notices?.holidays;
   const cutoff = target - marginMin;
   const deps = knownDepartures(t, origin, destination, dayType, season, tpl);
   const hasVerifiedDepartures = Boolean(deps?.length);
@@ -164,7 +167,8 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
     headline,
     route: tpl.route, oneWayMin: tpl.oneWayMin, oneWayRange: tpl.oneWayRange,
     transfers: tpl.transfers, arrivalStop: tpl.arrivalStop, walkMin: tpl.walkMin,
-    criticalText: tpl.criticalText, pocoRazonable: poco,
+    criticalText: tpl.criticalText, pocoRazonable: poco, travelConfidence: tpl.travelConfidence ?? "estimado",
+    notices: holidayNotice ? [holidayNotice] : [],
     recommended: { line: recommended.line, dep: fmt(recommended.dep), arr: fmt(recommended.arr) },
     returnVerified, noReturn,
     firstReturn,
@@ -177,7 +181,7 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
       ...(noReturn ? ["No hay vuelta verificada tras la cita: revisa la última vuelta y valora otro medio."] : []),
       ...(weekendUnverified ? ["Horario de fin de semana por verificar: estimación ≈, sin veredicto firme."] : []),
       ...(poco ? ["Verificado, pero poco razonable: más de ~2 h por trayecto o 3+ transbordos."] : []),
-      "Festivos locales o autonómicos: no uses el horario laborable como garantía; 24 y 31 de diciembre, usa cautela; 25 de diciembre y 1 de enero, usa domingo/festivo con cautela.",
+      ...(holidayNotice?.text ? [holidayNotice.text] : []),
     ],
   };
 }
@@ -200,6 +204,7 @@ export function rankHealth(data, { origin = "cerceda", healthCase = "traumatolog
     return { hospital: r.hospital, hospitalName: data.salud.hospitals[r.hospital]?.name ?? r.hospital,
       patients: r.patients, meanWaitDays: r.meanWaitDays, oneWayMin: tpl.oneWayMin,
       transfers: tpl.transfers, route: tpl.route, status: tpl.status,
+      travelConfidence: tpl.travelConfidence ?? "estimado",
       travelLoadDays: Math.round(load * 10) / 10,
       score: Math.round((r.meanWaitDays + load) * 10) / 10 };
   }).sort((a, b) => a.score - b.score);
@@ -230,6 +235,7 @@ export function carePlan(data, { origin = "cerceda", phase = "sin-solicitar", gr
   if (typeof livesAlone !== "boolean") throw new Error("livesAlone debe ser booleano.");
   if (!CARE_PREFERENCES.includes(preference)) throw new Error(`Preferencia no válida: ${preference}`);
   const care = data.transporte.origins[origin]?.care ?? {};
+  const deadlineNotice = data.cuidados.notices?.applicationDeadline ?? null;
   const steps = [];
   const knownGrade = ["I", "II", "III", "III+"].includes(grade);
   if (phase === "sin-solicitar") {
@@ -237,7 +243,7 @@ export function carePlan(data, { origin = "cerceda", phase = "sin-solicitar", gr
     if (livesAlone) steps.push("Pide también teleasistencia desde el primer día: no esperes a la resolución completa.");
     steps.push("Prepara DNI, certificado de empadronamiento, informe de salud e IBAN; guarda copia de todo lo presentado.");
   } else if (phase === "solicitado") {
-    steps.push("Anota la fecha de solicitud: el plazo legal es de 3 meses desde noviembre de 2026. Si se supera, presenta escrito de impulso por registro y guarda justificante.");
+    if (deadlineNotice?.text) steps.push(deadlineNotice.text);
     steps.push(`Pregunta en ${care.entity ?? "servicios sociales"} por el estado del informe social y la visita de valoración.`);
   } else {
     steps.push(`Con grado reconocido${knownGrade ? ` (${grade})` : ""}, revisa el PIA: servicio o prestación concedida, lista de acceso y coste neto tras copago.`);
@@ -255,7 +261,7 @@ export function carePlan(data, { origin = "cerceda", phase = "sin-solicitar", gr
     steps.push("Con preferencia por financiación pública, ordena las opciones con plazas de financiación total o centro público y confirma plazas libres con el centro.");
   }
   return { entity: care.entity, detail: care.detail, phone: care.phone, url: care.url,
-    phase, grade, livesAlone, preference, steps,
+    phase, grade, livesAlone, preference, steps, notices: { applicationDeadline: deadlineNotice },
     waitingLists: data.cuidados.waitingLists, amounts: data.cuidados.amounts,
     homeHelpHours: data.cuidados.homeHelpHours,
     centers,

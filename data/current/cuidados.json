@@ -6,6 +6,15 @@
     "source": "Comunidad de Madrid, dependencia: listas y guía práctica",
     "stale": false
   },
+  "notices": {
+    "applicationDeadline": {
+      "text": "Anota la fecha de solicitud: el plazo legal es de 3 meses desde noviembre de 2026. Si se supera, presenta escrito de impulso por registro y guarda justificante.",
+      "source": "Comunidad de Madrid, guía práctica de dependencia",
+      "url": "https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia",
+      "dataDate": "2026-11-30",
+      "validFrom": "2026-11-30"
+    }
+  },
   "amounts": {
     "pevsSad": {
       "I": {

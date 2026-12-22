@@ -6,6 +6,15 @@
     "source": "Comunidad de Madrid / SERMAS, listas de espera",
     "stale": false
   },
+  "notices": {
+    "guarantee180": {
+      "text": "Garantía estatal de 180 días solo para cirugía cardíaca valvular/coronaria, cataratas y prótesis de cadera y rodilla.",
+      "source": "Comunidad de Madrid / SERMAS, listas de espera",
+      "url": "https://www.comunidad.madrid/salud/lista-espera-sanitaria",
+      "dataDate": "2026-11-30",
+      "validFrom": "2026-11-30"
+    }
+  },
   "cases": {
     "traumatologia": {
       "type": "consulta",

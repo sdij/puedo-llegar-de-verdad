@@ -25,14 +25,17 @@ workflow de despliegue.
   una capa está `stale`, avisa y sirve la última versión verificada.
 - Datos iniciales extraídos de la beta verificada el 21-12-2026:
   Transporte (horarios CRTM), Salud (demoras de noviembre de 2026) y Cuidados
-  (listas a 30-11-2026). Fuentes y licencias en `docs/FUENTES.md`.
+  (listas a 30-11-2026). Los avisos legales y fechados viven en
+  `notices` dentro de cada capa JSON con `source`, `url`, `dataDate` y
+  `validFrom`. Fuentes y licencias en `docs/FUENTES.md`.
 
 ### Workflows
 
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
 | `.github/workflows/deploy.yml` | Push a `main`, manual o llamado por el de actualización | `npm test` + `npm run build` + despliegue a Pages (permisos mínimos: `contents: read` para construir; `pages: write` + `id-token: write` solo en el job de despliegue) |
-| `.github/workflows/update.yml` | Transporte diario 05:15 UTC · Salud lunes 05:30 UTC · Cuidados día 2 05:45 UTC · manual | Comprueba la fuente oficial con `scripts/update.mjs`, sube informe como artefacto y decide según el resultado |
+| `.github/workflows/update.yml` | Transporte diario 05:15 UTC · Salud lunes 05:30 UTC · Cuidados día 2 05:45 UTC · manual | Comprueba la fuente oficial con `scripts/update.mjs`, usa peticiones condicionales y extracción semántica de HTML, sube informe como artefacto y decide según el resultado |
+| `.github/workflows/ci.yml` | Pull request a `main` o manual | `npm run validate` + `npm test` + `npm run build` antes de integrar cambios |
 
 Resultados posibles de una comprobación:
 

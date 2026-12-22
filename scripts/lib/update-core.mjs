@@ -74,12 +74,31 @@ async function readJson(file) {
   return JSON.parse(await readFile(file, "utf8"));
 }
 
-function sourceUrls(src, root, transporte) {
+function sourceUrls(src, transporte) {
   const urls = src.url ? [src.url, ...(src.also ?? [])] : [];
   if (src.urlTemplate) {
-    for (const pdf of transporte.pdfSources ?? []) urls.push(pdf.url);
+    for (const pdf of transporte?.pdfSources ?? []) urls.push(pdf.url);
   }
   return urls;
+}
+
+export function semanticPayload(buf, contentType = "") {
+  if (!/(?:text\/html|application\/xhtml\+xml)/i.test(String(contentType))) return buf;
+  const text = buf.toString("utf8")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+  return Buffer.from(text, "utf8");
 }
 
 export async function runUpdate({
@@ -116,29 +135,56 @@ export async function runUpdate({
   };
   const changedSourceIds = new Set();
 
+  const fetched = [];
   for (const src of sources) {
-    const urls = sourceUrls(src, root, transporte);
+    const urls = sourceUrls(src, transporte);
     for (const url of urls) {
+      const prev = state.sources[url];
+      const headers = { "user-agent": "puedo-llegar-beta/1.0 (actualizacion datos abiertos)" };
+      if (prev?.etag) headers["if-none-match"] = prev.etag;
+      if (prev?.lastModified) headers["if-modified-since"] = prev.lastModified;
       try {
         const res = await fetchImpl(url, {
           redirect: "follow",
           signal: AbortSignal.timeout(30000),
-          headers: { "user-agent": "puedo-llegar-beta/1.0 (actualizacion datos abiertos)" },
+          headers,
         });
+        if (res.status === 304) {
+          if (!prev) throw new Error("HTTP 304 sin comprobación previa");
+          fetched.push({ url, src, notModified: true, prev, etag: res.headers.get("etag") ?? prev.etag });
+          continue;
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const buf = Buffer.from(await res.arrayBuffer());
-        const hash = createHash("sha256").update(buf).digest("hex");
-        const prev = state.sources[url];
-        const changed = prev && prev.sha256 !== hash;
-        state.sources[url] = { sha256: hash, etag: res.headers.get("etag"), size: buf.length, checkedAt: now };
-        if (changed) {
-          report.changes.push({ url, source: src.id, from: prev.sha256, to: hash });
-          changedSourceIds.add(src.id);
-        }
-        if (!prev) report.changes.push({ url, source: src.id, note: "primera comprobación registrada" });
+        fetched.push({ url, src, buf, contentType: res.headers.get("content-type") ?? "",
+          etag: res.headers.get("etag"), lastModified: res.headers.get("last-modified"), prev });
       } catch (e) {
         report.failures.push({ url, source: src.id, error: String(e.message ?? e) });
       }
+    }
+  }
+
+  if (report.failures.length === 0) {
+    for (const item of fetched) {
+      if (item.notModified) {
+        state.sources[item.url] = { ...item.prev, etag: item.etag ?? item.prev.etag ?? null, checkedAt: now };
+        continue;
+      }
+      const hash = createHash("sha256").update(semanticPayload(item.buf, item.contentType)).digest("hex");
+      const prev = item.prev;
+      const changed = prev && prev.sha256 !== hash;
+      state.sources[item.url] = {
+        sha256: hash,
+        etag: item.etag,
+        lastModified: item.lastModified ?? prev?.lastModified ?? null,
+        size: item.buf.length,
+        checkedAt: now,
+      };
+      if (changed) {
+        report.changes.push({ url: item.url, source: item.src.id, from: prev.sha256, to: hash });
+        changedSourceIds.add(item.src.id);
+      }
+      if (!prev) report.changes.push({ url: item.url, source: item.src.id, note: "primera comprobación registrada" });
     }
   }
 
