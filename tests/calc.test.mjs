@@ -13,12 +13,27 @@ test("Cerceda → Fundación Jiménez Díaz, estar 9:00 laborable", () => {
   assert.equal(r.recommended.line, "672A");
   assert.equal(r.recommended.arr, "8:33");
   assert.equal(r.verdict, "llegas-y-vuelves");
+  assert.equal(r.returnVerified, true);
+  assert.equal(r.firstReturn.line, "672");
+  assert.equal(r.firstReturn.dep, "10:20");
+  assert.equal(r.firstReturn.arr, "11:18");
 });
 test("Colmenar Viejo → La Paz, estar 10:00 laborable", () => {
   const r = planTransport(data, { origin: "colmenar-viejo", destination: "la-paz", arriveBy: "10:00" });
   assert.equal(r.recommended.dep, "9:10");
   assert.equal(r.recommended.line, "726");
   assert.equal(r.recommended.arr, "9:39");
+  assert.equal(r.verdict, "ida-verificada");
+  assert.equal(r.returnVerified, false);
+  assert.equal(r.firstReturn.estimated, true);
+  assert.ok(r.warnings.some((w) => /vuelta no tiene expedición verificada/.test(w)));
+});
+test("Cerceda → Fundación Jiménez Díaz sin vuelta tras la cita devuelve sin-vuelta", () => {
+  const r = planTransport(data, { origin: "cerceda", destination: "fjd", arriveBy: "22:00", durationMin: 120 });
+  assert.equal(r.verdict, "sin-vuelta");
+  assert.equal(r.noReturn, true);
+  assert.equal(r.firstReturn.available, false);
+  assert.equal(r.firstReturn.dep, null);
 });
 test("Salud traumatología desde Cerceda: Villalba primero", () => {
   const rows = rankHealth(data, { origin: "cerceda", healthCase: "traumatologia" });
@@ -31,7 +46,13 @@ test("Cuidados sin solicitar, vive sola, desde Cerceda", () => {
   assert.match(r.entity, /Mancomunidad Las Cañadas/);
   assert.ok(r.steps.some((s) => /teleasistencia/i.test(s)));
   assert.ok(r.steps.some((s) => /S13/.test(s)));
-  assert.equal(r.centers.length, 8);
+  assert.equal(r.centers.length, 6);
+  assert.ok(r.centers.every((c) => ["Collado Villalba", "Moralzarzal", "Colmenar Viejo"].includes(c.town)));
+  assert.ok(r.amounts.pecef);
+  assert.ok(r.homeHelpHours.II);
+  const publicPref = carePlan(data, { origin: "cerceda", preference: "publica", phase: "valorado", grade: "II" });
+  assert.ok(publicPref.steps.some((s) => /financiación pública/i.test(s)));
+  assert.match(publicPref.steps[0], /II/);
 });
 test("Hospital lejano marcado poco razonable", () => {
   const r = planTransport(data, { origin: "cerceda", destination: "infanta-elena", arriveBy: "10:00" });

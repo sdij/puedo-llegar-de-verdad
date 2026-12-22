@@ -207,3 +207,32 @@ test("un fallo de fuente bloquea la promoción aunque otra fuente cambie y haya 
   const original = JSON.parse(await readFile(path.join(root, "data/current/salud.json"), "utf8"));
   assert.deepEqual(current, original);
 });
+
+test("promoción ignora el manifest candidato, no copia otras capas y registra solo la capa validada", async () => {
+  const rootDir = await makeRoot();
+  await writeFile(path.join(rootDir, "data/state.json"), JSON.stringify(await baselineState("salud", "v1"), null, 2));
+  const originalTransporte = JSON.parse(await readFile(path.join(root, "data/current/transporte.json"), "utf8"));
+  const originalManifest = JSON.parse(await readFile(path.join(root, "data/current/manifest.json"), "utf8"));
+  const candidate = await makeCandidate("salud", (c) => { c.waits[0].meanWaitDays += 1; }, (m) => {
+    m.version = "1999-01-01";
+    m.layers.salud.source = "Fuente falsificada";
+    m.layers.transporte.source = "Fuente falsificada";
+  });
+  const candidateTransportePath = path.join(candidate, "transporte.json");
+  const candidateTransporte = JSON.parse(await readFile(candidateTransportePath, "utf8"));
+  candidateTransporte.origins.cerceda.name = "Nombre falsificado";
+  await writeFile(candidateTransportePath, JSON.stringify(candidateTransporte, null, 2));
+  await writeFile(path.join(candidate, "archivo-extra.txt"), "no debe copiarse");
+  const report = await runUpdate({
+    root: rootDir, layer: "salud", candidateDir: candidate,
+    fetchImpl: fakeFetch("v1"), validatorPath, now: "2026-12-22T00:00:00.000Z",
+  });
+  assert.equal(report.outcome, "promoted");
+  const manifest = JSON.parse(await readFile(path.join(rootDir, "data/current/manifest.json"), "utf8"));
+  assert.equal(manifest.version, "2026-12-22");
+  assert.equal(manifest.layers.salud.source, originalManifest.layers.salud.source);
+  assert.equal(manifest.layers.transporte.source, originalManifest.layers.transporte.source);
+  const transporte = JSON.parse(await readFile(path.join(rootDir, "data/current/transporte.json"), "utf8"));
+  assert.deepEqual(transporte, originalTransporte);
+  await assert.rejects(access(path.join(rootDir, "data/current/archivo-extra.txt")));
+});

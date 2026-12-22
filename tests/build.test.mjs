@@ -17,4 +17,10 @@ test("build estático con rutas relativas para subruta de GitHub Pages", async (
   assert.doesNotMatch(html, /(?:href|src)="\//);
   assert.doesNotMatch(js, /from "\/|fetch\(`\//);
   assert.match(js, /data\/current\//);
+  const sw = await readFile(path.join(out, "sw.js"), "utf8");
+  assert.doesNotMatch(sw, /__BUILD_VERSION__/);
+  assert.match(sw, /puedo-llegar-/);
+  const info = JSON.parse(await readFile(path.join(out, "build-info.json"), "utf8"));
+  assert.equal(info.cacheVersion, info.dataVersion);
+  assert.doesNotMatch(sw, /CACHE = CACHE_PREFIX \+ \("dev"\)/);
 });
