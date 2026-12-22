@@ -31,10 +31,10 @@ jobs:
       promoted: ${{ steps.result.outputs.promoted }}
       deploy: ${{ steps.persist.outputs.deploy }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Elegir capa según programación
@@ -55,20 +55,24 @@ jobs:
           CANDIDATE_DIR: ${{ inputs.candidate_dir }}
         run: |
           set +e
+          rm -f update-report.json update.log
           if [ -n "$CANDIDATE_DIR" ]; then
-            node scripts/update.mjs "$LAYER" --candidate "$CANDIDATE_DIR" --report update-report.json | tee update.log
+            node scripts/update.mjs "$LAYER" --candidate "$CANDIDATE_DIR" --report update-report.json 2>&1 | tee update.log
           else
-            node scripts/update.mjs "$LAYER" --report update-report.json | tee update.log
+            node scripts/update.mjs "$LAYER" --report update-report.json 2>&1 | tee update.log
           fi
           echo "exit_code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          if [ ! -s update-report.json ]; then
+            printf '{"layer":"%s","at":"%s","outcome":"error","promoted":false,"quarantined":true,"changes":[],"failures":[{"url":"","source":"actualizacion","error":"El script falló antes de generar el informe"}],"reason":"El script de actualización falló antes de generar el informe; revisa update.log."}\n' "$LAYER" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > update-report.json
+          fi
           exit 0
       - name: Leer resultado
         id: result
         run: |
-          outcome=$(jq -r '.outcome // "unknown"' update-report.json)
-          promoted=$(jq -r '.promoted // false' update-report.json)
-          quarantined=$(jq -r '.quarantined // false' update-report.json)
-          failures=$(jq -r '.failures | length' update-report.json)
+          outcome=$(jq -r '.outcome // "unknown"' update-report.json 2>/dev/null || echo unknown)
+          promoted=$(jq -r '.promoted // false' update-report.json 2>/dev/null || echo false)
+          quarantined=$(jq -r '.quarantined // false' update-report.json 2>/dev/null || echo false)
+          failures=$(jq -r '(.failures // []) | length' update-report.json 2>/dev/null || echo 1)
           echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
           echo "promoted=$promoted" >> "$GITHUB_OUTPUT"
           echo "quarantined=$quarantined" >> "$GITHUB_OUTPUT"
@@ -76,7 +80,7 @@ jobs:
           { echo "### Actualización ${{ steps.layer.outputs.layer }}"; echo "- Resultado: \`$outcome\`"; echo "- Promovido: $promoted · Cuarentena: $quarantined · Fallos de fuente: $failures"; } >> "$GITHUB_STEP_SUMMARY"
       - name: Guardar informe como artefacto
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: informe-${{ steps.layer.outputs.layer }}-${{ github.run_id }}
           path: |
@@ -138,7 +142,16 @@ jobs:
           # [skip ci] evita que este commit dispare deploy.yml otra vez; el despliegue
           # lo hace el job deploy de este mismo workflow, una sola vez.
           git commit -m "$msg"
-          git push origin HEAD:main
+          pushed=false
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then pushed=true; break; fi
+            sleep $((attempt * 2))
+            git pull --rebase origin main || { git rebase --abort 2>/dev/null || true; exit 1; }
+          done
+          if [ "$pushed" != "true" ]; then
+            echo "No se pudo empujar el commit a main tras varios intentos" >&2
+            exit 1
+          fi
           echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
       - name: "No promover: abrir/actualizar issue de revisión"
         if: steps.result.outputs.quarantined == 'true' || (steps.result.outputs.failures != '0' && steps.result.outputs.promoted != 'true')
@@ -155,6 +168,17 @@ jobs:
             gh issue edit "$existing" --body "$body"
           else
             gh issue create --title "$title" --body "$body"
+          fi
+      - name: Cerrar issue de revisión si la capa se recupera
+        if: steps.result.outputs.quarantined != 'true' && steps.result.outputs.failures == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAYER: ${{ steps.layer.outputs.layer }}
+        run: |
+          title="Datos $LAYER: revisión pendiente"
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "La comprobación automática de $LAYER vuelve a estar correcta y la capa ya no está en cuarentena."
           fi
   deploy:
     needs: update
