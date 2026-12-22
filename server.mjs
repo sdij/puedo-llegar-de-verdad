@@ -24,9 +24,15 @@ async function serve(res, file, cache = "no-cache") {
   } catch { res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }); res.end("No encontrado"); }
 }
 
-createServer(async (req, res) => {
-  const url = new URL(req.url, "http://localhost");
-  const p = decodeURIComponent(url.pathname);
+const server = createServer(async (req, res) => {
+  let p;
+  try {
+    const url = new URL(req.url, "http://localhost");
+    p = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+    return res.end("Petición inválida");
+  }
   if (p === "/healthz") {
     try {
       const m = JSON.parse(await readFile(path.join(root, "data/current/manifest.json"), "utf8"));
@@ -46,4 +52,8 @@ createServer(async (req, res) => {
   const file = p === "/" ? "index.html" : p.slice(1);
   if (file.includes("..")) { res.writeHead(400); return res.end("Petición inválida"); }
   return serve(res, path.join(root, "public", file));
-}).listen(port, host, () => console.log(`¿Puedo llegar de verdad? en http://${host}:${port}`));
+});
+server.listen(port, host, () => {
+  const actual = server.address();
+  console.log(`¿Puedo llegar de verdad? en http://${host}:${actual?.port ?? port}`);
+});

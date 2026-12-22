@@ -66,6 +66,15 @@ function knownDepartures(t, origin, destination, dayType, season, tpl) {
   return null;
 }
 
+function knownReturnDepartures(t, origin, destination, dayType, season, tpl) {
+  if (origin === "cerceda" && (destination === "fjd" || destination === "clinico" || destination === "moncloa")) {
+    const key = dayType === "laborable" ? `laborable:${season}` : dayType;
+    const walk = destination === "moncloa" ? 0 : (tpl.walkMin ?? 7);
+    return (t.schedules.moncloaCerceda672?.[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + 58, readyMin: walk }));
+  }
+  return null;
+}
+
 function validateTransportInput(data, t, { origin, destination, dayType, arriveBy, durationMin, marginMin }) {
   if (!t?.origins?.[origin]) throw new Error(`Origen desconocido: ${origin}`);
   const isHospital = Boolean(data.salud?.hospitals?.[destination]);
@@ -109,11 +118,23 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
   }
 
   const end = target + durationMin;
-  const firstReturnDep = end + (tpl.walkMin ?? 0);
+  const readyForReturn = end + (tpl.walkMin ?? 0);
+  const returnDeps = knownReturnDepartures(t, origin, destination, dayType, season, tpl);
+  const returnCandidate = returnDeps ? returnDeps.find((d) => d.dep >= readyForReturn) : null;
+  const returnVerified = Boolean(returnCandidate);
+  const noReturn = Boolean(returnDeps && !returnCandidate);
+  const firstReturn = returnVerified
+    ? { line: returnCandidate.line, dep: fmt(returnCandidate.dep), arr: fmt(returnCandidate.arr), estimated: false, available: true }
+    : noReturn
+      ? { line: null, dep: null, arr: null, estimated: false, available: false }
+      : { line: null, dep: fmt(readyForReturn), arr: fmt(readyForReturn + tpl.oneWayMin), estimated: true, available: true };
   const poco = tpl.oneWayMin > 120 || tpl.transfers >= 3 || tpl.status === "verificado-poco-razonable";
   const missedMargin = hasVerifiedDepartures && recommended.arr > cutoff;
   const weekendUnverified = dayType !== "laborable" && !hasVerifiedDepartures;
-  const verdict = missedMargin ? "no-llegas" : !hasVerifiedDepartures ? "por-verificar" : "llegas-y-vuelves";
+  const verdict = missedMargin ? "no-llegas"
+    : !hasVerifiedDepartures ? "por-verificar"
+      : noReturn ? "sin-vuelta"
+        : returnVerified ? "llegas-y-vuelves" : "ida-verificada";
   let headline;
   if (missedMargin) {
     headline = recommended.arr > target
@@ -121,8 +142,12 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
       : `No llegas con ${marginMin} min de margen a las ${arriveBy}: la primera llegada es ≈${fmt(recommended.arr)}`;
   } else if (!hasVerifiedDepartures) {
     headline = `Sin expedición verificada para este trayecto/día: estimación orientativa de salida ≈${fmt(recommended.dep)} (${recommended.line}) y llegada ≈${fmt(recommended.arr)}. Confirma en CRTM.`;
+  } else if (noReturn) {
+    headline = `Llegas a las ${arriveBy} (salida ${exact ? "" : "≈"}${fmt(recommended.dep)}, ${recommended.line}), pero no hay vuelta verificada tras la cita.`;
+  } else if (!returnVerified) {
+    headline = `Sal a las ${exact ? "" : "≈"}${fmt(recommended.dep)} (${recommended.line}) y llegas ≈${fmt(recommended.arr)}. Vuelta por verificar.`;
   } else {
-    headline = `Sal a las ${exact ? "" : "≈"}${fmt(recommended.dep)} (${recommended.line}) y llegas ≈${fmt(recommended.arr)}`;
+    headline = `Sal a las ${exact ? "" : "≈"}${fmt(recommended.dep)} (${recommended.line}) y llegas ≈${fmt(recommended.arr)}. Primera vuelta verificada: ${fmt(returnCandidate.dep)} (${returnCandidate.line}) → ≈${fmt(returnCandidate.arr)}.`;
   }
 
   return {
@@ -133,12 +158,15 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
     transfers: tpl.transfers, arrivalStop: tpl.arrivalStop, walkMin: tpl.walkMin,
     criticalText: tpl.criticalText, pocoRazonable: poco,
     recommended: { line: recommended.line, dep: fmt(recommended.dep), arr: fmt(recommended.arr) },
-    firstReturn: { dep: fmt(firstReturnDep), arr: fmt(firstReturnDep + tpl.oneWayMin), estimated: true },
+    returnVerified, noReturn,
+    firstReturn,
     lastReturnText: tpl.lastReturnText ?? "Por verificar en CRTM",
     risk: tpl.criticalGapMin >= 60 ? "alto" : tpl.criticalGapMin >= 35 ? "medio" : "bajo",
     warnings: [
       "Sin tiempo real en interurbanos: confirma en crtm.es antes de viajar.",
       ...(!hasVerifiedDepartures ? ["Sin expedición verificada para este trayecto/día: la hora es orientativa y no hay veredicto firme."] : []),
+      ...(hasVerifiedDepartures && !returnVerified && !noReturn ? ["La vuelta no tiene expedición verificada: la hora de vuelta es orientativa."] : []),
+      ...(noReturn ? ["No hay vuelta verificada tras la cita: revisa la última vuelta y valora otro medio."] : []),
       ...(weekendUnverified ? ["Horario de fin de semana por verificar: estimación ≈, sin veredicto firme."] : []),
       ...(poco ? ["Verificado, pero poco razonable: más de ~2 h por trayecto o 3+ transbordos."] : []),
       "24 y 31 de diciembre: no uses el horario laborable como garantía; 25 de diciembre y 1 de enero, usa domingo/festivo con cautela.",
@@ -166,10 +194,24 @@ export function rankHealth(data, { origin = "cerceda", healthCase = "traumatolog
   }).sort((a, b) => a.score - b.score);
 }
 
+const NEARBY_CENTERS = {
+  cerceda: ["Collado Villalba", "Moralzarzal", "Colmenar Viejo"],
+  "el-boalo": ["Collado Villalba", "Moralzarzal", "Colmenar Viejo"],
+  mataelpino: ["Collado Villalba", "Moralzarzal", "Colmenar Viejo"],
+  moralzarzal: ["Moralzarzal", "Collado Villalba"],
+  "collado-villalba": ["Collado Villalba", "Moralzarzal"],
+  "manzanares-el-real": ["Colmenar Viejo", "Collado Villalba"],
+  "soto-del-real": ["Colmenar Viejo", "Collado Villalba"],
+  "colmenar-viejo": ["Colmenar Viejo", "Collado Villalba"],
+  alpedrete: ["Guadarrama", "Collado Villalba"],
+  guadarrama: ["Guadarrama", "Collado Villalba"],
+};
+
 export function carePlan(data, { origin = "cerceda", phase = "sin-solicitar", grade = "desconocido",
   livesAlone = true, preference = "no-sabe" } = {}) {
   const care = data.transporte.origins[origin]?.care ?? {};
   const steps = [];
+  const knownGrade = ["I", "II", "III", "III+"].includes(grade);
   if (phase === "sin-solicitar") {
     steps.push(`Pide cita en ${care.entity ?? "servicios sociales de tu municipio"} y solicita el reconocimiento de dependencia (trámite S13 en la sede de la Comunidad de Madrid).`);
     if (livesAlone) steps.push("Pide también teleasistencia desde el primer día: no esperes a la resolución completa.");
@@ -178,13 +220,25 @@ export function carePlan(data, { origin = "cerceda", phase = "sin-solicitar", gr
     steps.push("Anota la fecha de solicitud: el plazo legal es de 3 meses desde noviembre de 2026. Si se supera, presenta escrito de impulso por registro y guarda justificante.");
     steps.push(`Pregunta en ${care.entity ?? "servicios sociales"} por el estado del informe social y la visita de valoración.`);
   } else {
-    steps.push("Con grado reconocido, revisa el PIA: servicio o prestación concedida, lista de acceso y coste neto tras copago.");
+    steps.push(`Con grado reconocido${knownGrade ? ` (${grade})` : ""}, revisa el PIA: servicio o prestación concedida, lista de acceso y coste neto tras copago.`);
     steps.push("Si la situación empeora, pide revisión de grado sin esperar a la revisión ordinaria.");
+  }
+  if (!knownGrade && phase !== "sin-solicitar") steps.push("Si aún no tienes grado reconocido, pide que te confirmen por escrito el estado del expediente.");
+  const nearby = NEARBY_CENTERS[origin] ?? [];
+  let centers = data.cuidados.centers.filter((c) => nearby.includes(c.town));
+  if (preference === "cerca") {
+    centers = [...centers].sort((a, b) => (a.travelStatus === "corredor-verificado" ? 0 : 1) - (b.travelStatus === "corredor-verificado" ? 0 : 1));
+    steps.push("Con preferencia por centro cercano, prioriza los que tienen corredor de transporte verificado y confirma la parada exacta en CRTM.");
+  } else if (preference === "publica") {
+    const isPublic = (c) => /total|públic/i.test(c.funding);
+    centers = [...centers].sort((a, b) => Number(isPublic(b)) - Number(isPublic(a)));
+    steps.push("Con preferencia por financiación pública, ordena las opciones con plazas de financiación total o centro público y confirma plazas libres con el centro.");
   }
   return { entity: care.entity, detail: care.detail, phone: care.phone, url: care.url,
     phase, grade, livesAlone, preference, steps,
     waitingLists: data.cuidados.waitingLists, amounts: data.cuidados.amounts,
-    centers: data.cuidados.centers,
+    homeHelpHours: data.cuidados.homeHelpHours,
+    centers,
     warnings: ["No promete grado ni plaza. Las plazas libres no constan en abierto.",
       "Cuantías y copagos: orientativos según guía oficial; el importe final depende de la capacidad económica."] };
 }

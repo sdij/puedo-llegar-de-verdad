@@ -23,5 +23,8 @@ await cp(path.join(root, "data/current/manifest.json"), path.join(out, "data/man
 await writeFile(path.join(out, ".nojekyll"), "");
 if (existsSync(path.join(root, "CNAME"))) await cp(path.join(root, "CNAME"), path.join(out, "CNAME"));
 const manifest = JSON.parse(await readFile(path.join(root, "data/current/manifest.json"), "utf8"));
-await writeFile(path.join(out, "build-info.json"), JSON.stringify({ dataVersion: manifest.version, status: manifest.status }, null, 2) + "\n");
+const cacheVersion = String(manifest.version).replace(/[^a-zA-Z0-9._-]/g, "-");
+const swPath = path.join(out, "sw.js");
+await writeFile(swPath, (await readFile(swPath, "utf8")).replaceAll("__BUILD_VERSION__", cacheVersion));
+await writeFile(path.join(out, "build-info.json"), JSON.stringify({ dataVersion: manifest.version, cacheVersion, status: manifest.status }, null, 2) + "\n");
 console.log(`Build estático listo en ${path.relative(root, out) || out} (datos ${manifest.version})`);
