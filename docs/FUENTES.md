@@ -40,10 +40,11 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
 ## Ajustables del motor (curados a mano, no extraídos)
 
 - `transporte.json > corridors`: corredores con expediciones verificadas
-  (origen, destinos, `rideMin`, tablas `outbound`/`return` o tabla de dobles
-  horas `matrix` con `line` y `arrivalAdjust` por destino, y
-  `zeroWalkDestinations`). Añadir un corredor es solo datos: el motor y la
-  validación lo recogen sin tocar código.
+  (origen, destinos, `rideMin`, tablas `outbound`/`return` con `direct: true`
+  en las expediciones directas preferentes, o tabla de dobles horas `matrix`
+  con `line` y `arrivalAdjust` por destino, y `zeroWalkDestinations`). Añadir
+  un corredor es solo datos: el motor y la validación lo recogen sin tocar
+  código.
 - `transporte.json > directHospitalGateways`: hospital → clave de
   `gatewayTravel` con la opción directa estimada cuando no hay expedición
   verificada.

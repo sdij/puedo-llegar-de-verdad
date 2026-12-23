@@ -143,6 +143,14 @@ test("el rideMin del corredor gobierna los tiempos de trayecto", () => {
   assert.equal(r.recommended.arr, "8:43");
 });
 
+test("el directo se marca en los datos (direct: true), no por el sufijo de la línea", () => {
+  const mutated = structuredClone(data);
+  const c = mutated.transporte.corridors.find((x) => x.id === "cerceda-moncloa-672");
+  for (const e of [...c.outbound, ...c.return]) delete e.direct;
+  const r = planTransport(mutated, { origin: "cerceda", destination: "fjd", arriveBy: "09:00" });
+  assert.notEqual(r.recommended.line, "672A");
+});
+
 test("los corredores viven en los datos: sin corridors no hay expediciones verificadas", () => {
   const without = structuredClone(data);
   without.transporte.corridors = [];

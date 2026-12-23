@@ -84,7 +84,7 @@ function knownDepartures(t, origin, destination, dayType, season, tpl) {
   const rideMin = corridorRideMin(corridor);
   const walk = corridorWalk(t, corridor, destination, tpl);
   return corridor.outbound
-    .flatMap(({ table, line }) => (t.schedules[table]?.[key] ?? []).map((dep) => ({ line, dep, arr: dep + rideMin + walk })))
+    .flatMap((e) => (t.schedules[e.table]?.[key] ?? []).map((dep) => ({ line: e.line, dep, arr: dep + rideMin + walk, direct: e.direct === true })))
     .sort((x, y) => x.dep - y.dep);
 }
 
@@ -118,7 +118,7 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
   arriveBy = "10:00", durationMin = 60, marginMin = 15, season = "oct-jun" } = {}) {
   const t = data.transporte;
   const target = validateTransportInput(data, t, { origin, destination, dayType, arriveBy, durationMin, marginMin, season });
-  const isHospital = Boolean(data.salud.hospitals[destination]);
+  const isHospital = Boolean(data.salud?.hospitals?.[destination]);
   const interchange = t.defaults?.interchangeTemplate ?? {};
   const tpl = isHospital ? travelTemplate(t, origin, destination)
     : { route: t.originLines[origin]?.[destination] ?? "Ruta por verificar",
@@ -137,10 +137,10 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
     const ok = deps.filter((d) => d.arr <= cutoff);
     recommended = ok[ok.length - 1] ?? null;
     exact = Boolean(recommended);
-    // Si un directo (672A) sale casi a la vez que la última opción, se prefiere:
-    // menos paradas y más colchón, como recomendaba la beta verificada.
+    // Si un directo (marcado direct: true en el corredor) sale casi a la vez
+    // que la última opción, se prefiere: menos paradas y más colchón.
     const directWindow = t.defaults?.directPreferenceMin ?? 10;
-    const direct = ok.filter((d) => /A$/.test(d.line) && recommended && recommended.dep - d.dep <= directWindow);
+    const direct = ok.filter((d) => d.direct && recommended && recommended.dep - d.dep <= directWindow);
     if (direct.length) recommended = direct[direct.length - 1];
     if (!recommended) recommended = deps[0];
   } else {

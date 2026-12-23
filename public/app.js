@@ -264,6 +264,10 @@ $("c-clear").addEventListener("click", () => {
   $("c-out").innerHTML = "";
 });
 
+// El enlace compartible sigue a los controles: cambiar cualquiera de ellos
+// actualiza el hash sin esperar a pulsar el botón de cálculo.
+for (const [, id] of SHARE_FIELDS) $(id).addEventListener("change", syncHashFromControls);
+
 // Arranque secuencial: los selects se pueblan en load(), así que el hash
 // compartido solo puede restaurarse después (antes, la carrera dejaba los
 // selects con valores por defecto). Si falla, «Reintentar» reejecuta start().

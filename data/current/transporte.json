@@ -52,7 +52,8 @@
         },
         {
           "table": "cercedaMoncloa672A",
-          "line": "672A"
+          "line": "672A",
+          "direct": true
         }
       ],
       "return": [
@@ -62,7 +63,8 @@
         },
         {
           "table": "moncloaCerceda672A",
-          "line": "672A"
+          "line": "672A",
+          "direct": true
         }
       ]
     },
