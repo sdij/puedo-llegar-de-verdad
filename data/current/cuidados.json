@@ -2,8 +2,8 @@
   "meta": {
     "dataDate": "2026-11-30",
     "cut": "30 de noviembre de 2026",
-    "checkedOn": "21 de diciembre de 2026",
-    "source": "Comunidad de Madrid, dependencia: listas y guía práctica",
+    "checkedOn": "23 de diciembre de 2026",
+    "source": "Comunidad de Madrid, dependencia (listas y guía práctica) y registro de centros de atención social (consultado el 23 de diciembre de 2026)",
     "stale": false
   },
   "notices": {
@@ -16,16 +16,49 @@
     }
   },
   "nearbyTowns": {
-    "cerceda": ["Collado Villalba", "Moralzarzal", "Colmenar Viejo"],
-    "el-boalo": ["Collado Villalba", "Moralzarzal", "Colmenar Viejo"],
-    "mataelpino": ["Collado Villalba", "Moralzarzal", "Colmenar Viejo"],
-    "moralzarzal": ["Moralzarzal", "Collado Villalba"],
-    "collado-villalba": ["Collado Villalba", "Moralzarzal"],
-    "manzanares-el-real": ["Colmenar Viejo", "Collado Villalba"],
-    "soto-del-real": ["Colmenar Viejo", "Collado Villalba"],
-    "colmenar-viejo": ["Colmenar Viejo", "Collado Villalba"],
-    "alpedrete": ["Guadarrama", "Collado Villalba"],
-    "guadarrama": ["Guadarrama", "Collado Villalba"]
+    "cerceda": [
+      "Collado Villalba",
+      "Moralzarzal",
+      "Colmenar Viejo"
+    ],
+    "el-boalo": [
+      "Collado Villalba",
+      "Moralzarzal",
+      "Colmenar Viejo"
+    ],
+    "mataelpino": [
+      "Collado Villalba",
+      "Moralzarzal",
+      "Colmenar Viejo"
+    ],
+    "moralzarzal": [
+      "Moralzarzal",
+      "Collado Villalba"
+    ],
+    "collado-villalba": [
+      "Collado Villalba",
+      "Moralzarzal"
+    ],
+    "manzanares-el-real": [
+      "Colmenar Viejo",
+      "Collado Villalba"
+    ],
+    "soto-del-real": [
+      "Colmenar Viejo",
+      "Collado Villalba"
+    ],
+    "colmenar-viejo": [
+      "Colmenar Viejo",
+      "Collado Villalba"
+    ],
+    "alpedrete": [
+      "Guadarrama",
+      "Collado Villalba"
+    ],
+    "guadarrama": [
+      "Guadarrama",
+      "Collado Villalba"
+    ]
   },
   "amounts": {
     "pevsSad": {
@@ -409,5 +442,469 @@
       14,
       "720/724"
     ]
+  ],
+  "privateCenters": [
+    {
+      "name": "Residencia Al Alba",
+      "town": "Collado Villalba",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 18 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Puerto de Navacerrada, 6, 28400 Collado Villalba",
+      "phone": "645 96 79 60",
+      "travel": "Corredor Cerceda–Moralzarzal–Collado Villalba con 672/672A, 720 y 876 (según plano CRTM); parada exacta hasta el centro por verificar.",
+      "travelStatus": "corredor-verificado",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Fuente de Salud",
+      "town": "Moralzarzal",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 34 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ de España, 3, 28411 Moralzarzal",
+      "phone": "91 857 61 57",
+      "travel": "Corredor Cerceda–Moralzarzal–Collado Villalba con 672/672A, 720 y 876; parada exacta hasta el centro por verificar.",
+      "travelStatus": "corredor-verificado",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Casa de Teodora (centro de día)",
+      "town": "Moralzarzal",
+      "type": "Centro de día de mayores",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 30 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Roseles, 10, 28411 Moralzarzal",
+      "phone": "634 73 77 13",
+      "travel": "Corredor Cerceda–Moralzarzal–Collado Villalba con 672/672A, 720 y 876; parada exacta hasta el centro por verificar.",
+      "travelStatus": "corredor-verificado",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Virgen de la Caridad del Cobre",
+      "town": "Moralzarzal",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 39 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Juncarejo, 18, 28411 Moralzarzal",
+      "phone": "671 82 47 39",
+      "travel": "Corredor Cerceda–Moralzarzal–Collado Villalba con 672/672A, 720 y 876; parada exacta hasta el centro por verificar.",
+      "travelStatus": "corredor-verificado",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Los Gladiolos",
+      "town": "Colmenar Viejo",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 74 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ de los Gladiolos, 5, 28770 Colmenar Viejo",
+      "phone": "91 845 20 17",
+      "travel": "720 directa Cerceda → Colmenar Viejo y tramo local hasta el centro por verificar.",
+      "travelStatus": "corredor-verificado",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Santa Teresa",
+      "town": "Colmenar Viejo",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 26 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ de Isabel la Católica, 5, 28770 Colmenar Viejo",
+      "phone": "91 845 33 98",
+      "travel": "720 directa Cerceda → Colmenar Viejo y tramo local hasta el centro por verificar.",
+      "travelStatus": "corredor-verificado",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Sanitas Colmenar",
+      "town": "Colmenar Viejo",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 202 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Pº de la Magdalena, 2, 28770 Colmenar Viejo",
+      "phone": "91 848 41 17",
+      "travel": "720 directa Cerceda → Colmenar Viejo y tramo local hasta el centro por verificar.",
+      "travelStatus": "corredor-verificado",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Los Claveles",
+      "town": "Colmenar Viejo",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 23 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ de las Hortensias, 2, 28770 Colmenar Viejo",
+      "phone": "91 935 34 93",
+      "travel": "720 directa Cerceda → Colmenar Viejo y tramo local hasta el centro por verificar.",
+      "travelStatus": "corredor-verificado",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia La Jarosa",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 50 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Pº de la Alameda, 7, 28440 Guadarrama",
+      "phone": "91 854 08 49",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia San Ildefonso",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 47 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ del Arcipreste de Hita, 3, 28440 Guadarrama",
+      "phone": "91 008 96 38",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Virgen del Valle",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 46 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Valle del Alberche, 4, 28440 Guadarrama",
+      "phone": "91 851 88 10",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Mañón",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 15 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Antonio Machado, 22, 28440 Guadarrama",
+      "phone": "91 854 76 30",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Virgen de la Peña",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 23 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Escorpio, 15, 28440 Guadarrama",
+      "phone": "91 849 05 55",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Guadarrama",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 30 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Pº del Molino del Rey, 31, 28440 Guadarrama",
+      "phone": "91 854 07 83",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Fuenteverde",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 15 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Acuario, 3, 28440 Guadarrama",
+      "phone": "91 850 06 48",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Los Ángeles",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 67 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Valle del Alberche, 22, 28440 Guadarrama",
+      "phone": "91 850 88 42",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Alameda Residencial Guadarrama",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 18 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Valle del Alberche, 66, 28440 Guadarrama",
+      "phone": "91 840 60 60",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia La Tejera",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 47 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Géminis, 13, 28440 Guadarrama",
+      "phone": "91 849 37 57",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Vitalia Guadarrama (Virgen de la Cabeza)",
+      "town": "Guadarrama",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 170 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Pº de la Alameda, 8, 28440 Guadarrama",
+      "phone": "91 854 38 93",
+      "travel": "Enlace por Collado Villalba hacia Guadarrama (682/684 según plano CRTM); viaje completo y parada hasta el centro por verificar.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Sierra de Madrid-Soto",
+      "town": "Soto del Real",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 29 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Acero, 3, 28791 Soto del Real",
+      "phone": "91 847 62 97",
+      "travel": "Enlace por Collado Villalba o Colmenar Viejo según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Edumar",
+      "town": "Soto del Real",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 30 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Camino Navalafuente, 4, 28791 Soto del Real",
+      "phone": "91 847 78 92",
+      "travel": "Enlace por Collado Villalba o Colmenar Viejo según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Berrocales",
+      "town": "Alpedrete",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 29 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Plaza de Guadarrama, 2, 28439 Alpedrete",
+      "phone": "630 73 12 26",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Los Llanos Vital",
+      "town": "Alpedrete",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 93 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Miguel de Cervantes, 2, 28430 Alpedrete",
+      "phone": "91 851 08 88",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Ntra. Sra. de Fátima",
+      "town": "Galapagar",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 96 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Procesiones, 44, 28260 Galapagar",
+      "phone": "91 858 42 40",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Amanecer",
+      "town": "Galapagar",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 26 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ de los Rosales, 4, 28260 Galapagar",
+      "phone": "91 858 12 01",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Santa María de los Ángeles",
+      "town": "Galapagar",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 34 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Monte Cristina, 6, 28250 Galapagar",
+      "phone": "91 859 38 41",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Itaca",
+      "town": "Galapagar",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 21 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Álvaro Cunqueiro, 18, 28400 Galapagar",
+      "phone": "91 851 26 99",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Colisee Las Rozas (centro de día)",
+      "town": "Galapagar",
+      "type": "Centro de día de mayores",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA TOTAL): 40 plazas autorizadas; no consta PEVS. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Camino Real, 2, 28260 Galapagar",
+      "phone": "91 630 20 13",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Santa Gema",
+      "town": "Galapagar",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 55 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ la Peraleda, 9, 28260 Galapagar",
+      "phone": "91 858 38 56",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Mi Casita",
+      "town": "Galapagar",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 21 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Navamora, 6, 28260 Galapagar",
+      "phone": "91 858 25 18",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Navasalud",
+      "town": "Galapagar",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 28 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Colada Charco de la Hoya, 10, 28420 Galapagar",
+      "phone": "91 858 41 81",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia El Madroño",
+      "town": "Galapagar",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 55 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ de la Perdiz, 12, 28420 Galapagar",
+      "phone": "682 00 61 55",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Acacias",
+      "town": "Torrelodones",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 21 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Jesusa Lara, 36, 28250 Torrelodones",
+      "phone": "91 859 45 30",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Energeria (centro de día)",
+      "town": "San Lorenzo de El Escorial",
+      "type": "Centro de día de mayores",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 50 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ las Pozas, 181, 28200 San Lorenzo de El Escorial",
+      "phone": "91 164 60 73",
+      "travel": "Enlace por Collado Villalba y Guadarrama según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Alba San Lorenzo (centro de día)",
+      "town": "San Lorenzo de El Escorial",
+      "type": "Centro de día de mayores",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA TOTAL): 40 plazas autorizadas; no consta PEVS. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ Mariano Sáinz, 1, 28200 San Lorenzo de El Escorial",
+      "phone": "91 896 08 83",
+      "travel": "Enlace por Collado Villalba y Guadarrama según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Mi Casita Collado Mediano",
+      "town": "Collado Mediano",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 31 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Urb. Sotogrande, 11, 28430 Collado Mediano",
+      "phone": "609 97 33 48",
+      "travel": "Enlace por Collado Villalba o Moralzarzal según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Mirasierra Cercedilla",
+      "town": "Cercedilla",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 46 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Ctra. Vieja de los Molinos, 11, 28470 Cercedilla",
+      "phone": "91 852 03 14",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia El Carmen",
+      "town": "Cercedilla",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 20 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ de Salvador Canals, 5, 28470 Cercedilla",
+      "phone": "91 852 33 42",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia El Frontón",
+      "town": "Cercedilla",
+      "type": "Residencia de mayores (mixta)",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 23 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "C/ de Emilio Serrano, 13, 28470 Cercedilla",
+      "phone": "91 852 39 80",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Montehermoso Cercedilla (centro de día)",
+      "town": "Cercedilla",
+      "type": "Centro de día de mayores",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 31 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Ctra. de Camorritos, s/n, 28470 Cercedilla",
+      "phone": null,
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Residencia Vigor",
+      "town": "Becerril de la Sierra",
+      "type": "Residencia de mayores dependientes",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 51 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Pº de la Ermita, 51, 28490 Becerril de la Sierra",
+      "phone": "91 853 62 49",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    },
+    {
+      "name": "Vigor (centro de día)",
+      "town": "Becerril de la Sierra",
+      "type": "Centro de día de mayores",
+      "funding": "Privada sin concierto según el registro oficial de la Comunidad de Madrid (PRIVADA + PEVS): 20 plazas autorizadas; figura con PEVS, no con plazas concertadas. Confirma precio y disponibilidad con el centro.",
+      "address": "Pº de la Ermita, 51, 28490 Becerril de la Sierra",
+      "phone": "91 853 62 49",
+      "travel": "Enlace por Collado Villalba según tu municipio; ruta y parada hasta el centro por verificar en CRTM.",
+      "travelStatus": "viaje-por-verificar",
+      "url": "https://datos.comunidad.madrid/dataset/atencion_social_registro_centros"
+    }
   ]
 }

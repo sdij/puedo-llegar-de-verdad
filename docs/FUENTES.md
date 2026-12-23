@@ -53,6 +53,16 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
   (corte actual: 30 de noviembre de 2026)
 - Guía práctica (`cuidados-normativo`, normativa): https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia
 - Trámite (`cuidados-normativo`, normativa): https://sede.comunidad.madrid/prestacion-social/reconocimiento-dependencia
+- Registro de centros de atención social (datos abiertos, CC BY 4.0):
+  https://datos.comunidad.madrid/dataset/atencion_social_registro_centros
+  (CSV/JSON actualizado el 15-12-2026; consultado el 23-12-2026). Los
+  `privateCenters` se derivan de `sector = Personas mayores`, residencias y
+  centros de día, y `tipo_gestion` `PRIVADA TOTAL` o `PRIVADA + PEVS` (sin
+  plazas concertadas). Se excluyen la gestión pública, `PRIVADA CON PLAZAS
+  CONCERTADAS`, los centros ya presentes en `centers` y los casos con
+  contradicción oficial (Solsalud: su ficha de la Comunidad cita
+  financiación total). `PRIVADA + PEVS` no equivale a concierto y se indica
+  en `funding`. La lista se revisa a mano y no se autopromociona.
 - Política de promoción: un candidato solo se promueve si cambia `waitingLists`
   o los metadatos permitidos (`meta.dataDate`, `meta.cut`, `meta.checkedOn`,
   `meta.source`, `meta.stale`). Cualquier cambio en cuantías, copagos, plazos,
@@ -76,7 +86,14 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
   `defaultWalkMin`, ruta sin verificar `unverifiedOneWayMin`, ventana de
   preferencia de directos `directPreferenceMin` y plantilla de intercambio).
 - `cuidados.json > nearbyTowns`: pueblos cercanos por origen para filtrar
-  centros; todo pueblo listado debe tener centros en `cuidados.centers`.
+  los centros públicos/concertados; todo pueblo listado debe tener centros en
+  `cuidados.centers`.
+- `cuidados.json > privateCenters`: centros privados sin plazas concertadas
+  con el mismo esquema que `centers`. No se filtran por `nearbyTowns`: se
+  muestran todos, primero los del municipio/origen en `nearbyTowns` y después
+  los de otros municipios cercanos; con preferencia «cerca» se ordenan antes
+  los de corredor verificado dentro de cada grupo. Se validan y no pueden
+  duplicar centros de `centers`.
 - `config/coverage.json`: cuántos orígenes, corredores, tablas de líneas,
   tablas matriciales, fuentes PDF, casos y hospitales debe tener cada capa; lo
   verifica `scripts/validate.mjs`.

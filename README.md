@@ -36,6 +36,10 @@ workflow de despliegue.
   pueblos cercanos por origen en `cuidados.json > nearbyTowns`. Se editan a
   mano y pasan por la misma validación (un candidato que los toque queda en
   cuarentena en Cuidados; en Transporte toda promoción ya es revisión humana).
+- Cuidados muestra al final un bloque de centros privados sin plazas
+  concertadas (`cuidados.json > privateCenters`), separado en «En tu zona» y
+  «Otros municipios cercanos»; no se filtra por `nearbyTowns` y enlaza al
+  registro oficial de centros de la Comunidad de Madrid.
 - La cobertura esperada (orígenes, corredores, tablas de líneas y
   matriciales, fuentes PDF, casos y hospitales) se declara en
   `config/coverage.json`; la aplica `scripts/validate.mjs` y se resume con
@@ -152,7 +156,8 @@ margen insuficiente → `no-llegas`; corredor sin expediciones verificadas →
 `por-verificar`; entradas inválidas con error en español; traumatología desde
 Cerceda con Villalba primero (25,6); Cuidados sin solicitar viviendo sola
 (Mancomunidad Las Cañadas, S13, teleasistencia, centros filtrados por
-municipio cercano, cuantías y horas); pipeline con `fetch` simulado en
+municipio cercano, centros privados sin concierto mostrados todos y ordenados
+por zona, cuantías y horas); pipeline con `fetch` simulado en
 directorios temporales (first-check, no-change, cuarentena, stale, dry-run,
 promoción de listas, bloqueo normativo y manifest candidato no confiable);
 enlaces compartibles restaurados sin romper el arranque (selects, hora y

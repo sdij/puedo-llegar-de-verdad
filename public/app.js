@@ -285,6 +285,13 @@ $("c-go").addEventListener("click", () => {
     const centers = r.centers.length
       ? r.centers.map((c) => `<li><strong>${esc(c.name)}</strong> (${esc(c.town)}) — ${esc(c.type)}. ${esc(c.funding)}<br>${esc(c.travel)}${c.phone ? ` · Teléfono: <a href="tel:${esc(telHref(c.phone))}">${esc(c.phone)}</a>` : ""}${c.url ? ` · ${link(c.url, "Ficha oficial")}` : ""}</li>`).join("")
       : `<li>No hay centros de esta zona en los datos actuales.</li>`;
+    const privateItem = (c) => `<li><strong>${esc(c.name)}</strong> (${esc(c.town)}) — ${esc(c.type)}. ${esc(c.funding)}<br>${esc(c.address)} · ${esc(c.travel)}${c.phone ? ` · Teléfono: <a href="tel:${esc(telHref(c.phone))}">${esc(c.phone)}</a>` : ""}${c.url ? ` · ${link(c.url, "Más información")}` : ""}</li>`;
+    const privateGroup = (title, list) => list.length ? `<h4>${title}</h4><ul>${list.map(privateItem).join("")}</ul>` : "";
+    const privateBlock = `<h3>Centros privados</h3>
+      <p class="note">Solo centros privados sin plazas concertadas según el registro oficial de la Comunidad de Madrid; algunos figuran con PEVS. Confirma precio, plazas libres y condiciones con el centro.</p>
+      ${r.privateCenters.length
+        ? `${privateGroup("En tu zona", r.privateCenters.filter((c) => c.inNearbyTowns))}${privateGroup("Otros municipios cercanos", r.privateCenters.filter((c) => !c.inNearbyTowns))}`
+        : `<p class="note">No hay centros privados verificados en los datos actuales.</p>`}`;
     $("c-out").innerHTML = `<h2>${esc(r.entity ?? "Servicios sociales")}</h2><p>${esc(r.detail ?? "")}</p>
       <p class="note">Grado: ${esc(r.grade)} · Preferencia: ${esc(r.preference)}</p>
       ${r.phone ? `<p>Teléfono: <a href="tel:${esc(telHref(r.phone))}">${esc(r.phone)}</a></p>` : ""}
@@ -300,7 +307,8 @@ $("c-go").addEventListener("click", () => {
         <ul>${hourLines.join("")}</ul>
         <p class="note">Según la guía oficial de dependencia de la Comunidad de Madrid; el importe final depende de la capacidad económica.</p>
       </details>
-      <ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+      <ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
+      ${privateBlock}`;
   } catch (e) {
     $("c-out").innerHTML = `<p class="warn">${esc(e?.message ?? "No se pudo preparar la orientación.")}</p>`;
   }

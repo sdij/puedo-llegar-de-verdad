@@ -211,8 +211,40 @@ test("carePlan filtra centros con nearbyTowns de los datos, no con código", () 
   delete without.cuidados.nearbyTowns.guadarrama;
   const r = carePlan(without, { origin: "guadarrama", phase: "sin-solicitar" });
   assert.equal(r.centers.length, 0);
+  assert.equal(r.privateCenters.length, data.cuidados.privateCenters.length);
+  assert.ok(r.privateCenters.every((c) => !c.inNearbyTowns));
   const withAll = carePlan(data, { origin: "guadarrama", phase: "sin-solicitar" });
   assert.ok(withAll.centers.length > 0);
+});
+
+test("carePlan muestra todos los centros privados y ordena primero los de nearbyTowns", () => {
+  const r = carePlan(data, { origin: "cerceda", phase: "valorado", grade: "II" });
+  assert.equal(r.privateCenters.length, data.cuidados.privateCenters.length);
+  assert.equal(r.privateCenters[0].inNearbyTowns, true);
+  assert.ok(r.privateCenters.some((c) => c.inNearbyTowns));
+  assert.ok(r.privateCenters.some((c) => !c.inNearbyTowns));
+  const firstOutside = r.privateCenters.findIndex((c) => !c.inNearbyTowns);
+  assert.ok(r.privateCenters.slice(0, firstOutside).every((c) => c.inNearbyTowns));
+  assert.ok(r.privateCenters.slice(firstOutside).every((c) => !c.inNearbyTowns));
+  assert.ok(r.privateCenters.some((c) => c.town === "Guadarrama" && !c.inNearbyTowns));
+  const manzanares = carePlan(data, { origin: "manzanares-el-real", phase: "sin-solicitar" });
+  assert.equal(manzanares.privateCenters.length, data.cuidados.privateCenters.length);
+  assert.ok(manzanares.privateCenters.filter((c) => c.inNearbyTowns).every((c) => ["Colmenar Viejo", "Collado Villalba"].includes(c.town)));
+  assert.ok(manzanares.privateCenters[0].inNearbyTowns);
+});
+
+test("con preferencia cerca, los privados con corredor verificado van antes dentro de cada grupo", () => {
+  const mutated = structuredClone(data);
+  mutated.cuidados.privateCenters = [
+    { ...data.cuidados.privateCenters.find((c) => c.town === "Soto del Real"), name: "Privado fuera", travelStatus: "corredor-verificado" },
+    { ...data.cuidados.privateCenters.find((c) => c.town === "Guadarrama"), name: "Privado fuera sin corredor", travelStatus: "viaje-por-verificar" },
+    { ...data.cuidados.privateCenters.find((c) => c.town === "Moralzarzal"), name: "Privado cerca sin corredor", travelStatus: "viaje-por-verificar" },
+    { ...data.cuidados.privateCenters.find((c) => c.town === "Collado Villalba"), name: "Privado cerca con corredor", travelStatus: "corredor-verificado" },
+  ];
+  const r = carePlan(mutated, { origin: "cerceda", phase: "sin-solicitar", preference: "cerca" });
+  assert.deepEqual(r.privateCenters.map((c) => c.name), [
+    "Privado cerca con corredor", "Privado cerca sin corredor", "Privado fuera", "Privado fuera sin corredor",
+  ]);
 });
 
 test("el rideMin del corredor gobierna los tiempos de trayecto", () => {

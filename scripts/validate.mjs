@@ -392,12 +392,24 @@ if (c) {
       || !(v.nonIntensiveMax === null || isNum(v.nonIntensiveMax, 0)))
       errors.push(`cuidados.homeHelpHours.${grade}: estructura inválida`);
   }
-  if (!Array.isArray(c.centers) || c.centers.length === 0) errors.push("cuidados: sin centros");
-  for (const center of c.centers ?? []) {
-    if (!isObj(center) || !isText(center.name) || !isText(center.town) || !isText(center.type) || !isText(center.funding)
-      || !isText(center.address) || !(center.phone === null || isText(center.phone)) || !isText(center.travel) || !isText(center.travelStatus) || !isUrl(center.url))
-      errors.push("cuidados.centers: estructura inválida");
-  }
+  const centerSeen = new Set();
+  const centerKey = (center) => `${center.name}|${center.town}`.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("es");
+  const checkCenters = (label, list, required) => {
+    if (!Array.isArray(list)) { errors.push(`${label}: falta la lista`); return; }
+    if (required && list.length === 0) { errors.push("cuidados: sin centros"); return; }
+    for (const center of list) {
+      if (!isObj(center) || !isText(center.name) || !isText(center.town) || !isText(center.type) || !isText(center.funding)
+        || !isText(center.address) || !(center.phone === null || isText(center.phone)) || !isText(center.travel) || !isText(center.travelStatus) || !isUrl(center.url)) {
+        errors.push(`${label}: estructura inválida`);
+        continue;
+      }
+      const key = centerKey(center);
+      if (centerSeen.has(key)) errors.push(`${label}: duplicado ${center.name} (${center.town})`);
+      centerSeen.add(key);
+    }
+  };
+  checkCenters("cuidados.centers", c.centers, true);
+  checkCenters("cuidados.privateCenters", c.privateCenters, false);
   if (!Array.isArray(c.corridors) || c.corridors.length === 0) errors.push("cuidados.corridors: falta");
   for (const row of c.corridors ?? []) {
     if (!Array.isArray(row) || row.length !== 4 || !isText(row[0]) || !isText(row[1]) || !isNum(row[2], 1) || !isText(row[3]))

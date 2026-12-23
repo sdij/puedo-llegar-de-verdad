@@ -83,5 +83,11 @@ test("validate rechaza datos de cuidados mal definidos", async () => {
       const g = Object.keys(c.amounts[k])[0];
       c.amounts[k][g] = { min: 100, max: 50 };
     }, /rango inválido/],
+    ["falta lista de privados", (c) => { delete c.privateCenters; }, /privateCenters: falta la lista/],
+    ["privado malformado", (c) => { delete c.privateCenters[0].name; }, /cuidados\.privateCenters: estructura inválida/],
+    ["privado duplicado", (c) => { c.privateCenters.push(structuredClone(c.privateCenters[0])); }, /cuidados\.privateCenters: duplicado/],
+    ["privado repetido en centros públicos", (c) => {
+      c.privateCenters.push({ ...structuredClone(c.centers[0]), url: "https://example.org/ficha" });
+    }, /cuidados\.privateCenters: duplicado/],
   ]);
 });

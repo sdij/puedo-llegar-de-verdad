@@ -410,11 +410,19 @@ export function carePlan(data, { origin = "cerceda", phase = "sin-solicitar", gr
     centers = [...centers].sort((a, b) => Number(isPublic(b)) - Number(isPublic(a)));
     steps.push("Con preferencia por financiación pública, ordena las opciones con plazas de financiación total o centro público y confirma plazas libres con el centro.");
   }
+  const privateCenters = (data.cuidados.privateCenters ?? [])
+    .map((c) => ({ ...c, inNearbyTowns: nearby.includes(c.town) }))
+    .sort((a, b) => {
+      if (a.inNearbyTowns !== b.inNearbyTowns) return Number(b.inNearbyTowns) - Number(a.inNearbyTowns);
+      if (preference === "cerca") return (a.travelStatus === "corredor-verificado" ? 0 : 1) - (b.travelStatus === "corredor-verificado" ? 0 : 1);
+      return 0;
+    });
   return { entity: care.entity, detail: care.detail, phone: care.phone, url: care.url,
     phase, grade, livesAlone, preference, steps, notices: { applicationDeadline: deadlineNotice },
     waitingLists: data.cuidados.waitingLists, amounts: data.cuidados.amounts,
     homeHelpHours: data.cuidados.homeHelpHours,
     centers,
+    privateCenters,
     warnings: ["No promete grado ni plaza. Las plazas libres no constan en abierto.",
       "Cuantías y copagos: orientativos según guía oficial; el importe final depende de la capacidad económica."] };
 }
