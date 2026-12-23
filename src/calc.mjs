@@ -60,8 +60,8 @@ function findCorridor(t, origin, destination) {
     && Array.isArray(c.destinations) && c.destinations.includes(destination)) ?? null;
 }
 
-function corridorRideMin(t, corridor) {
-  return corridor.rideMin ?? t.defaults?.moncloaCercedaRideMin ?? 58;
+function corridorRideMin(corridor) {
+  return corridor.rideMin ?? 58;
 }
 
 function corridorWalk(t, corridor, destination, tpl) {
@@ -74,14 +74,14 @@ function knownDepartures(t, origin, destination, dayType, season, tpl) {
   if (!corridor) return null;
   if (corridor.matrix) {
     const table = t.schedules.matrixLines?.[corridor.matrix]?.[dayType === "laborable" ? "laborable" : "finde"] ?? "";
-    const adjust = corridor.arrivalAdjust?.[destination] ?? t.defaults?.laPazArrivalAdjustMin ?? 0;
+    const adjust = corridor.arrivalAdjust?.[destination] ?? 0;
     return table.split(";").map((row) => row.split(",")).filter((c) => c[1] && c[1] !== "-" && c[0] !== "-")
       .map((c) => ({ line: corridor.line, dep: parseTime(c[1]), arr: parseTime(c[0]) - adjust }))
       .sort((x, y) => x.dep - y.dep);
   }
   if (!corridor.outbound?.length) return null;
   const key = dayType === "laborable" ? `laborable:${season}` : dayType;
-  const rideMin = corridorRideMin(t, corridor);
+  const rideMin = corridorRideMin(corridor);
   const walk = corridorWalk(t, corridor, destination, tpl);
   return corridor.outbound
     .flatMap(({ table, line }) => (t.schedules[table]?.[key] ?? []).map((dep) => ({ line, dep, arr: dep + rideMin + walk })))
@@ -92,7 +92,7 @@ function knownReturnDepartures(t, origin, destination, dayType, season, tpl) {
   const corridor = findCorridor(t, origin, destination);
   if (!corridor?.return?.length) return null;
   const key = dayType === "laborable" ? `laborable:${season}` : dayType;
-  const rideMin = corridorRideMin(t, corridor);
+  const rideMin = corridorRideMin(corridor);
   const walk = corridorWalk(t, corridor, destination, tpl);
   return corridor.return
     .flatMap(({ table, line }) => (t.schedules[table]?.[key] ?? []).map((dep) => ({ line, dep, arr: dep + rideMin, readyMin: walk })))

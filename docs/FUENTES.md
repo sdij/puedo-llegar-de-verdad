@@ -39,9 +39,17 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
 
 ## Ajustables del motor (curados a mano, no extraídos)
 
-- `transporte.json > defaults`: tiempos de trayecto (p. ej. el tramo
-  Moncloa↔Cerceda de la 672/672A), plantillas de estimación para rutas sin
-  expedición verificada y ventana de preferencia de directos.
+- `transporte.json > corridors`: corredores con expediciones verificadas
+  (origen, destinos, `rideMin`, tablas `outbound`/`return` o tabla de dobles
+  horas `matrix` con `line` y `arrivalAdjust` por destino, y
+  `zeroWalkDestinations`). Añadir un corredor es solo datos: el motor y la
+  validación lo recogen sin tocar código.
+- `transporte.json > directHospitalGateways`: hospital → clave de
+  `gatewayTravel` con la opción directa estimada cuando no hay expedición
+  verificada.
+- `transporte.json > defaults`: estimación común (caminata por defecto
+  `defaultWalkMin`, ruta sin verificar `unverifiedOneWayMin`, ventana de
+  preferencia de directos `directPreferenceMin` y plantilla de intercambio).
 - `cuidados.json > nearbyTowns`: pueblos cercanos por origen para filtrar
   centros; todo pueblo listado debe tener centros en `cuidados.centers`.
 - `config/coverage.json`: cuántos orígenes, casos y hospitales debe tener

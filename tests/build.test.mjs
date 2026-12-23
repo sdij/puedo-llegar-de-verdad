@@ -10,7 +10,7 @@ test("build estático con rutas relativas para subruta de GitHub Pages", async (
   const out = await mkdtemp(path.join(tmpdir(), "dist-"));
   const r = spawnSync(process.execPath, ["scripts/build.mjs", "--out", out], { cwd: root, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
-  for (const f of ["index.html","app.js","styles.css","sw.js","manifest.webmanifest","icon.svg","src/calc.mjs","src/share.mjs","data/current/manifest.json","data/current/transporte.json","data/manifest.json",".nojekyll"])
+  for (const f of ["index.html","app.js","styles.css","sw.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","src/calc.mjs","src/share.mjs","data/current/manifest.json","data/current/transporte.json","data/manifest.json",".nojekyll"])
     await access(path.join(out, f));
   const html = await readFile(path.join(out, "index.html"), "utf8");
   const js = await readFile(path.join(out, "app.js"), "utf8");
@@ -39,6 +39,7 @@ test("build estático con rutas relativas para subruta de GitHub Pages", async (
   assert.ok(sw.includes(`const BUILD_VERSION = "${info.dataVersion}-${info.buildId}";`),
     "la caché del SW debe combinar versión de datos y buildId");
   assert.ok(sw.includes(`"app.js?v=${info.buildId}"`), "el precache debe usar las URL versionadas reales");
+  assert.ok(sw.includes('"icon-192.png"') && sw.includes('"icon-maskable-512.png"'), "el precache debe incluir los iconos PNG");
   assert.match(info.buildId, /^[a-f0-9]{8}$/);
 });
 

@@ -152,8 +152,17 @@ enlaces compartibles restaurados sin romper el arranque (selects, hora y
 números validados); versión de datos secuencial cuando hay dos promociones
 el mismo día; recuperación de `data/current` desde `current.old` si una
 promoción murió a medias; fallo parcial de fuente que no pierde cambios
-pendientes; `nearbyTowns` y `defaults` que gobiernan cálculo desde los datos;
-build con rutas relativas y service worker versionado para subruta de Pages.
+pendientes; `nearbyTowns`, `defaults`, `corridors` y `directHospitalGateways`
+que gobiernan el cálculo desde los datos; validación que rechaza corredores y
+gateways mal definidos; build con rutas relativas, service worker versionado
+para subruta de Pages, iconos PNG precacheados y botón de reintento en fallo
+de carga.
+
+Cache y service worker: el build calcula un `buildId` (hash del shell, el
+manifest y los iconos; reproducible entre ejecuciones) y lo usa para versionar
+las URL (`app.js?v=…`, imports, manifest) y como sufijo del nombre de caché del
+SW (`BUILD_VERSION = <versiónDatos>-<buildId>`). En `dist/` queda
+`build-info.json` con `dataVersion`, `cacheVersion` y `buildId`.
 
 Para promover un candidato extraído a mano en local:
 `node scripts/update.mjs transporte --candidate candidatos/transporte`

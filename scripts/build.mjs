@@ -30,7 +30,8 @@ if (existsSync(path.join(root, "CNAME"))) await cp(path.join(root, "CNAME"), pat
 const manifest = JSON.parse(await readFile(path.join(root, "data/current/manifest.json"), "utf8"));
 const cacheVersion = String(manifest.version).replace(/[^a-zA-Z0-9._-]/g, "-");
 
-const shellFiles = ["index.html", "app.js", "styles.css", "sw.js", "src/calc.mjs", "src/share.mjs"];
+const shellFiles = ["index.html", "app.js", "styles.css", "sw.js", "src/calc.mjs", "src/share.mjs",
+  "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 const hash = createHash("sha256");
 for (const f of shellFiles) { hash.update(f); hash.update(await readFile(path.join(out, f))); }
 const buildId = hash.digest("hex").slice(0, 8);
@@ -54,7 +55,7 @@ await rewrite("app.js", [
 ]);
 
 const swPath = path.join(out, "sw.js");
-const shellPaths = ["index.html", `app.js${V}`, `styles.css${V}`, `src/calc.mjs${V}`, `src/share.mjs${V}`, `manifest.webmanifest${V}`, "icon.svg"];
+const shellPaths = ["index.html", `app.js${V}`, `styles.css${V}`, `src/calc.mjs${V}`, `src/share.mjs${V}`, `manifest.webmanifest${V}`, "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 let sw = await readFile(swPath, "utf8");
 sw = sw.replaceAll("__BUILD_VERSION__", `${cacheVersion}-${buildId}`);
 sw = sw.replace(/const SHELL_PATHS = \[[^\]]*\];/, `const SHELL_PATHS = ${JSON.stringify(shellPaths)};`);
