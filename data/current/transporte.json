@@ -1321,15 +1321,15 @@
       "id": "8224H1",
       "label": "224 Avenida de América → Torrejón de Ardoz",
       "url": "https://www.crtm.es/datos_lineas/horarios/8224H1.pdf",
-      "sha256": "3f142f6f8c51f5da12fa921ea698568ba7d8594dfda6d25eabd8429d592646eb",
-      "size": 259203
+      "sha256": "dffa261a377c5aa11e8eaa5e3056b89ec1789ece2b657d7f3f5383366423142e",
+      "size": 270955
     },
     {
       "id": "8224H2",
       "label": "224 Torrejón de Ardoz → Avenida de América",
       "url": "https://www.crtm.es/datos_lineas/horarios/8224H2.pdf",
-      "sha256": "190efbf46a49654955418534e2c9067dda5df5b2d9dc97f82506e81386cffb5a",
-      "size": 393635
+      "sha256": "b66ee9839a44c37dbbcf55d5b4b285e033347698cedfaaf5dfd3292bc725a442",
+      "size": 406309
     }
   ],
   "schedules": {
