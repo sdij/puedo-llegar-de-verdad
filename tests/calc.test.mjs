@@ -63,12 +63,58 @@ test("margen insuficiente devuelve no-llegas aunque llegue a la hora exacta", ()
   assert.equal(r.verdict, "no-llegas");
   assert.match(r.headline, /margen/);
 });
-test("corredor sin expediciones verificadas devuelve por-verificar", () => {
+test("corredor con matriz 724 y ajuste de llegada a La Paz", () => {
   const r = planTransport(data, { origin: "cerceda", destination: "la-paz", arriveBy: "10:00" });
+  assert.equal(r.recommended.dep, "8:25");
+  assert.equal(r.recommended.line, "724");
+  assert.equal(r.recommended.arr, "9:29");
+  assert.equal(r.verdict, "llegas-y-vuelves");
+  assert.equal(r.scheduleConfidence, "verificado");
+  assert.equal(r.returnPartial, true);
+  assert.match(r.headline, /Primera vuelta desde el intercambiador/);
+});
+test("sin corredor verificado devuelve estimación con motivo y franja", () => {
+  const r = planTransport(data, { origin: "mataelpino", destination: "moncloa", arriveBy: "10:00" });
   assert.equal(r.verdict, "por-verificar");
   assert.equal(r.exact, false);
-  assert.match(r.headline, /Sin expedición verificada/);
+  assert.equal(r.recommended.line, null);
+  assert.equal(r.scheduleConfidence, "estimado");
+  assert.equal(r.estimateReason, "sin-corredor");
+  assert.match(r.headline, /Sin horario verificado para este trayecto/);
+  assert.ok(r.departureWindow);
+  assert.match(r.headline, /salida orientativa entre/);
   assert.ok(r.warnings.some((w) => /orientativa/.test(w)));
+});
+test("sin servicio verificado ese día devuelve motivo sin servicio y no duplica aviso", () => {
+  const r = planTransport(data, { origin: "moralzarzal", destination: "hospital", dayType: "domingo", arriveBy: "10:00" });
+  assert.equal(r.verdict, "por-verificar");
+  assert.equal(r.estimateReason, "sin-servicio-dia");
+  assert.equal(r.recommended.line, null);
+  assert.match(r.headline, /Sin expediciones verificadas para domingo/);
+  assert.ok(r.departureWindow);
+  assert.ok(!r.warnings.some((w) => /Horario de fin de semana por verificar/.test(w)));
+});
+test("corredor parcial y vuelta parcial se marcan como parciales", () => {
+  const r = planTransport(data, { origin: "guadarrama", destination: "fjd", arriveBy: "10:00" });
+  assert.equal(r.recommended.line, "682");
+  assert.equal(r.scheduleConfidence, "parcial");
+  assert.equal(r.exact, false);
+  assert.equal(r.departureExact, true);
+  assert.equal(r.verdict, "llegas-y-vuelves");
+  assert.equal(r.returnPartial, true);
+  assert.match(r.headline, /Salida verificada/);
+  assert.match(r.headline, /llegada estimada/);
+  assert.match(r.route, /682 Guadarrama → Moncloa/);
+});
+test("ida parcial sin vuelta verificada usa el veredicto ida-parcial", () => {
+  const mutated = structuredClone(data);
+  const c = mutated.transporte.corridors.find((x) => x.id === "colmenar-plaza");
+  delete c.return;
+  const r = planTransport(mutated, { origin: "colmenar-viejo", destination: "fjd", arriveBy: "10:00" });
+  assert.equal(r.verdict, "ida-parcial");
+  assert.equal(r.scheduleConfidence, "parcial");
+  assert.equal(r.returnVerified, false);
+  assert.equal(r.firstReturn.estimated, true);
 });
 test("entradas de transporte inválidas lanzan errores en español", () => {
   assert.throws(() => planTransport(data, { origin: "nope", destination: "fjd" }), /Origen desconocido/);
@@ -114,18 +160,26 @@ test("los avisos legales y fechados salen de los datos versionados", () => {
 });
 
 test("rankHealth y planTransport exponen la confianza del viaje", () => {
-  const verified = rankHealth(data, { origin: "cerceda", healthCase: "traumatologia" });
-  assert.ok(verified.every((r) => r.travelConfidence === "verificado"));
-  const estimated = rankHealth(data, { origin: "guadarrama", healthCase: "traumatologia" });
+  const rows = rankHealth(data, { origin: "cerceda", healthCase: "traumatologia" });
+  const byHospital = Object.fromEntries(rows.map((r) => [r.hospital, r]));
+  assert.equal(byHospital.fjd.travelConfidence, "verificado");
+  assert.equal(byHospital["la-paz"].travelConfidence, "verificado");
+  assert.equal(byHospital["puerta-hierro"].travelConfidence, "parcial");
+  assert.ok(rows.some((r) => r.travelConfidence === "estimado"));
+
+  const withoutCorridor = structuredClone(data);
+  withoutCorridor.transporte.corridors = withoutCorridor.transporte.corridors.filter((c) => c.origin !== "guadarrama");
+  const estimated = rankHealth(withoutCorridor, { origin: "guadarrama", healthCase: "traumatologia" });
   assert.ok(estimated.every((r) => r.travelConfidence === "estimado"));
 
-  const withoutGateway = structuredClone(data);
-  delete withoutGateway.transporte.gatewayTravel.guadarrama;
-  const unknown = rankHealth(withoutGateway, { origin: "guadarrama", healthCase: "traumatologia" });
+  const unknownData = structuredClone(data);
+  delete unknownData.transporte.gatewayTravel.mataelpino;
+  const unknown = rankHealth(unknownData, { origin: "mataelpino", healthCase: "traumatologia" });
   assert.ok(unknown.some((r) => r.travelConfidence === "por-verificar" && r.status === "por-verificar"));
 
   assert.equal(planTransport(data, { origin: "cerceda", destination: "fjd", arriveBy: "09:00" }).travelConfidence, "verificado");
-  assert.equal(planTransport(data, { origin: "guadarrama", destination: "fjd", arriveBy: "10:00" }).travelConfidence, "estimado");
+  assert.equal(planTransport(data, { origin: "guadarrama", destination: "fjd", arriveBy: "10:00" }).travelConfidence, "parcial");
+  assert.equal(planTransport(data, { origin: "guadarrama", destination: "plaza-castilla", arriveBy: "10:00" }).travelConfidence, "estimado");
 });
 
 test("carePlan filtra centros con nearbyTowns de los datos, no con código", () => {
@@ -164,10 +218,12 @@ test("los corredores viven en los datos: sin corridors no hay expediciones verif
 });
 
 test("directHospitalGateways gobierna la opción directa estimada", () => {
-  const base = planTransport(data, { origin: "guadarrama", destination: "villalba", arriveBy: "12:00" });
+  const without = structuredClone(data);
+  without.transporte.corridors = without.transporte.corridors
+    .filter((c) => !(c.origin === "guadarrama" && c.destinations.includes("villalba")));
+  const base = planTransport(without, { origin: "guadarrama", destination: "villalba", arriveBy: "12:00" });
   assert.equal(base.oneWayMin, 17);
   assert.match(base.route, /680 directa/);
-  const without = structuredClone(data);
   delete without.transporte.directHospitalGateways.villalba;
   const mut = planTransport(without, { origin: "guadarrama", destination: "villalba", arriveBy: "12:00" });
   assert.notEqual(mut.route, base.route);

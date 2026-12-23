@@ -13,6 +13,19 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
 - Limitación conocida: el GTFS es parcial (sin viajes completos 720/724 y con
   mezcla de tipos de día en la 672). Por eso el pipeline detecta cambios pero
   no regenera horarios sin extracción y validación de cobertura.
+- Extracción repetible: `npm run extract:transporte -- --id 8653H1 --pdf-dir /tmp/crtm --out /tmp/candidato.json`
+  descarga si falta (o usa `--no-download`), comprueba tamaño/SHA-256 contra
+  `pdfSources`, ejecuta `pdftotext -layout` y deja un candidato con rejillas,
+  horas, reglas de frecuencia y avisos. El candidato **no** modifica
+  `data/current`: se contrasta con el PDF y se promociona a mano.
+- Estado de los PDF pendientes de revisión: 653H1/H2 y 655H1/H2 tienen
+  rejillas de horas y notas de días lectivos; 224H1/H2 usa reglas de
+  frecuencia y días lectivos/no lectivos, difícil de mapear al esquema actual.
+  Además, el `8224H1.pdf` descargado el 22-12-2026 no coincide con el SHA-256
+  guardado (tamaño 270955 frente a 259203): no promover sin revisar la fuente.
+- Cobertura del motor: `npm run coverage` resume corredores, tablas, fuentes
+  PDF, escenarios verificados/parciales/estimados y PDFs pendientes; los
+  recuentos esperados viven en `config/coverage.json`.
 
 ## Salud — Comunidad de Madrid / SERMAS (semanal)
 
@@ -53,8 +66,9 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
   preferencia de directos `directPreferenceMin` y plantilla de intercambio).
 - `cuidados.json > nearbyTowns`: pueblos cercanos por origen para filtrar
   centros; todo pueblo listado debe tener centros en `cuidados.centers`.
-- `config/coverage.json`: cuántos orígenes, casos y hospitales debe tener
-  cada capa; lo verifica `scripts/validate.mjs`.
+- `config/coverage.json`: cuántos orígenes, corredores, tablas de líneas,
+  tablas matriciales, fuentes PDF, casos y hospitales debe tener cada capa; lo
+  verifica `scripts/validate.mjs`.
 
 No forman parte de las fuentes oficiales: se editan a mano y quedan cubiertos
 por la validación. En Cuidados no están entre las rutas promocionables, así

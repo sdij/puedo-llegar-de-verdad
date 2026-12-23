@@ -21,6 +21,8 @@
     "update:salud": "node scripts/update.mjs salud",
     "update:cuidados": "node scripts/update.mjs cuidados",
     "build": "node scripts/build.mjs",
-    "preview": "node server.mjs"
+    "preview": "node server.mjs",
+    "coverage": "node scripts/coverage.mjs",
+    "extract:transporte": "node scripts/extract-transport.mjs"
   }
 }

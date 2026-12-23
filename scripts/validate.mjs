@@ -10,10 +10,11 @@ const errors = [];
 const read = async (n) => JSON.parse(await readFile(path.join(dir, n), "utf8"));
 
 // Cobertura esperada configurable (config/coverage.json); sin archivo, valores por defecto.
-const EXPECTED = { origins: 10, cases: 8, hospitals: 12 };
+const EXPECTED = { origins: 10, corridors: 28, lineTables: 22, matrixTables: 12, pdfSources: 18, cases: 8, hospitals: 12 };
 try {
   const coverage = JSON.parse(await readFile(path.join(root, "config/coverage.json"), "utf8"));
-  if (Number.isInteger(coverage?.transporte?.origins)) EXPECTED.origins = coverage.transporte.origins;
+  for (const key of ["origins", "corridors", "lineTables", "matrixTables", "pdfSources"])
+    if (Number.isInteger(coverage?.transporte?.[key])) EXPECTED[key] = coverage.transporte[key];
   if (Number.isInteger(coverage?.salud?.cases)) EXPECTED.cases = coverage.salud.cases;
   if (Number.isInteger(coverage?.salud?.hospitals)) EXPECTED.hospitals = coverage.salud.hospitals;
 } catch { /* sin configuración: se usan los valores por defecto */ }
@@ -129,6 +130,7 @@ if (t) {
     }
   }
   if (!Array.isArray(t.pdfSources) || t.pdfSources.length === 0) errors.push("transporte: sin pdfSources");
+  else if (t.pdfSources.length !== EXPECTED.pdfSources) errors.push(`transporte.pdfSources: deben ser ${EXPECTED.pdfSources} fuentes`);
   const pdfIds = new Set();
   for (const src of t.pdfSources ?? []) {
     if (!isText(src.id) || !isText(src.label)) errors.push("transporte.pdfSources: falta id/label");
@@ -158,6 +160,7 @@ if (t) {
     }
   }
   if (!isObj(t.schedules?.lines) || Object.keys(t.schedules.lines).length === 0) errors.push("transporte.schedules.lines: falta");
+  else if (Object.keys(t.schedules.lines).length !== EXPECTED.lineTables) errors.push(`transporte.schedules.lines: deben ser ${EXPECTED.lineTables} tablas`);
   for (const [line, days] of Object.entries(t.schedules?.lines ?? {})) {
     if (!isObj(days)) { errors.push(`transporte.schedules.lines.${line}: estructura inválida`); continue; }
     if (!isObj(days.laborable)) errors.push(`transporte.schedules.lines.${line}.laborable: falta`);
@@ -166,6 +169,7 @@ if (t) {
     for (const day of ["sabado", "domingo"]) checkClockList(`transporte.schedules.lines.${line}.${day}`, days[day]);
   }
   if (!isObj(t.schedules?.matrixLines) || Object.keys(t.schedules.matrixLines).length === 0) errors.push("transporte.schedules.matrixLines: falta");
+  else if (Object.keys(t.schedules.matrixLines).length !== EXPECTED.matrixTables) errors.push(`transporte.schedules.matrixLines: deben ser ${EXPECTED.matrixTables} tablas`);
   for (const [line, days] of Object.entries(t.schedules?.matrixLines ?? {})) {
     if (!isObj(days)) { errors.push(`transporte.schedules.matrixLines.${line}: estructura inválida`); continue; }
     for (const day of ["laborable", "finde"]) {
@@ -234,10 +238,46 @@ if (t) {
   }
   if (!Array.isArray(t.corridors)) errors.push("transporte.corridors: falta");
   else {
+    if (t.corridors.length !== EXPECTED.corridors) errors.push(`transporte.corridors: deben ser ${EXPECTED.corridors} corredores`);
     const corridorIds = new Set();
     const corridorCoverage = new Map();
+    const checkMatrixShape = (label, m) => {
+      if (!isObj(m) || !isInt(m.depCol, 0, 20) || !isInt(m.arrCol, 0, 20))
+        errors.push(`${label}.matrix: debe tener depCol/arrCol enteros`);
+    };
+    const checkEntries = (label, list, side) => {
+      if (!Array.isArray(list) || !list.length) { errors.push(`${label}.${side}: debe ser lista no vacía`); return false; }
+      let needsRide = false;
+      for (const e of list) {
+        if (!isObj(e) || !isText(e.table) || !isText(e.line)) {
+          errors.push(`${label}.${side}: entrada inválida (table/line)`);
+          continue;
+        }
+        if (e.direct !== undefined && typeof e.direct !== "boolean")
+          errors.push(`${label}.${side}.${e.line}: direct debe ser booleano`);
+        if (e.matrix !== undefined) {
+          checkMatrixShape(`${label}.${side}.${e.line}`, e.matrix);
+          if (!t.schedules?.matrixLines?.[e.table]) errors.push(`${label}.${side}: tabla matricial inexistente ${e.table}`);
+        } else {
+          needsRide = true;
+          if (!t.schedules?.[e.table] && !t.schedules?.lines?.[e.table])
+            errors.push(`${label}.${side}: tabla inexistente ${e.table}`);
+        }
+      }
+      return needsRide;
+    };
+    const checkDestSubset = (label, field, value, allowEmpty = false) => {
+      if (!Array.isArray(value) || (!allowEmpty && !value.length) || !value.every(isText)) {
+        errors.push(`${label}.${field}: lista inválida`);
+        return;
+      }
+      for (const d of value) if (!corridor.destinations.includes(d))
+        errors.push(`${label}.${field}.${d}: destino no cubierto`);
+    };
+    let corridor = null;
     for (const [i, c] of t.corridors.entries()) {
       const label = `transporte.corridors[${i}]`;
+      corridor = c;
       if (!isObj(c) || !isText(c.id) || !isText(c.origin) || !Array.isArray(c.destinations) || !c.destinations.length || !c.destinations.every(isText)) {
         errors.push(`${label}: estructura inválida`);
         continue;
@@ -254,34 +294,41 @@ if (t) {
         if (!t.interchanges?.[d] && !t.originLines?.[c.origin]?.[d] && !s?.hospitals?.[d])
           errors.push(`${label}: destino desconocido ${d}`);
       }
+      if (c.route !== undefined && !isText(c.route)) errors.push(`${label}.route: debe ser texto`);
+      if (c.onwardKey !== undefined) {
+        if (!isText(c.onwardKey)) errors.push(`${label}.onwardKey: debe ser texto`);
+        else if (!isObj(t.onwardTravel?.[c.onwardKey])) errors.push(`${label}.onwardKey: intercambiador desconocido ${c.onwardKey}`);
+      }
+      if (c.returnDestinations !== undefined) checkDestSubset(label, "returnDestinations", c.returnDestinations, true);
+      if (c.zeroWalkDestinations !== undefined) checkDestSubset(label, "zeroWalkDestinations", c.zeroWalkDestinations);
+      if (c.arrivalAdjust !== undefined) {
+        if (!isObj(c.arrivalAdjust)) errors.push(`${label}.arrivalAdjust: debe ser objeto`);
+        else for (const [d, v] of Object.entries(c.arrivalAdjust)) {
+          if (!c.destinations.includes(d)) errors.push(`${label}.arrivalAdjust.${d}: destino no cubierto por el corredor`);
+          if (!isNum(v, -60, 60)) errors.push(`${label}.arrivalAdjust.${d}: ajuste fuera de rango`);
+        }
+      }
+      if (c.returnOffset !== undefined) {
+        if (!isObj(c.returnOffset)) errors.push(`${label}.returnOffset: debe ser objeto`);
+        else for (const [d, v] of Object.entries(c.returnOffset)) {
+          if (!c.destinations.includes(d)) errors.push(`${label}.returnOffset.${d}: destino no cubierto por el corredor`);
+          if (!isNum(v, -120, 120)) errors.push(`${label}.returnOffset.${d}: ajuste fuera de rango`);
+        }
+      }
+      if (c.rideMin !== undefined && !isNum(c.rideMin, 1, 300)) errors.push(`${label}.rideMin: fuera de rango`);
       if (c.matrix !== undefined) {
         if (!isText(c.matrix) || !t.schedules?.matrixLines?.[c.matrix]) errors.push(`${label}.matrix: tabla inexistente`);
         if (!isText(c.line)) errors.push(`${label}.line: falta`);
-        if (c.arrivalAdjust !== undefined) {
-          if (!isObj(c.arrivalAdjust)) errors.push(`${label}.arrivalAdjust: debe ser objeto`);
-          else for (const [d, v] of Object.entries(c.arrivalAdjust)) {
-            if (!c.destinations.includes(d)) errors.push(`${label}.arrivalAdjust.${d}: destino no cubierto por el corredor`);
-            if (!isNum(v, -60, 60)) errors.push(`${label}.arrivalAdjust.${d}: ajuste fuera de rango`);
-          }
-        }
+        if (c.matrixColumns !== undefined) checkMatrixShape(label, c.matrixColumns);
+        if (c.returnMatrix !== undefined && (!isText(c.returnMatrix) || !t.schedules?.matrixLines?.[c.returnMatrix]))
+          errors.push(`${label}.returnMatrix: tabla inexistente`);
+        if (c.returnMatrixColumns !== undefined) checkMatrixShape(label, c.returnMatrixColumns);
       } else {
-        for (const side of ["outbound", "return"]) {
-          const list = c[side];
-          if (list === undefined) continue;
-          if (!Array.isArray(list) || !list.length) { errors.push(`${label}.${side}: debe ser lista no vacía`); continue; }
-          for (const e of list) {
-            if (!isObj(e) || !isText(e.table) || !isText(e.line) || !t.schedules?.[e.table])
-              errors.push(`${label}.${side}: entrada inválida (table/line)`);
-            else if (e.direct !== undefined && typeof e.direct !== "boolean")
-              errors.push(`${label}.${side}.${e.line}: direct debe ser booleano`);
-          }
-        }
-        if (!Array.isArray(c.outbound) || !c.outbound.length) errors.push(`${label}.outbound: falta (corredor de listas)`);
-        if (!isNum(c.rideMin, 1, 300)) errors.push(`${label}.rideMin: obligatorio y fuera de rango`);
-        if (c.zeroWalkDestinations !== undefined) {
-          if (!Array.isArray(c.zeroWalkDestinations) || !c.zeroWalkDestinations.every(isText)) errors.push(`${label}.zeroWalkDestinations: lista inválida`);
-          else for (const d of c.zeroWalkDestinations) if (!c.destinations.includes(d)) errors.push(`${label}.zeroWalkDestinations.${d}: destino no cubierto`);
-        }
+        let needsRide = false;
+        if (c.outbound === undefined) errors.push(`${label}.outbound: falta`);
+        else needsRide = checkEntries(label, c.outbound, "outbound") || needsRide;
+        if (c.return !== undefined) needsRide = checkEntries(label, c.return, "return") || needsRide;
+        if (needsRide && !isNum(c.rideMin, 1, 300)) errors.push(`${label}.rideMin: obligatorio y fuera de rango`);
       }
     }
   }

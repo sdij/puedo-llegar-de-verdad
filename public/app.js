@@ -19,19 +19,30 @@ const noticeMeta = (notice) => {
 };
 const noticeBlock = (notice) => notice ? `${esc(notice.text)} <span class="note">${noticeMeta(notice)}</span>` : "";
 const confidenceNote = (r) => r.travelConfidence === "verificado" ? ""
-  : `; ${r.travelConfidence === "estimado" ? "viaje estimado, sin horario verificado" : "viaje por verificar"}`;
+  : r.travelConfidence === "parcial" ? "; viaje parcial: salida verificada, llegada estimada"
+    : `; ${r.travelConfidence === "estimado" ? "viaje estimado, sin horario verificado" : "viaje por verificar"}`;
 let data;
 
 const VERDICT_CLASS = {
   "llegas-y-vuelves": "verdict-ok",
   "ida-verificada": "verdict-warn",
+  "ida-parcial": "verdict-warn",
   "sin-vuelta": "verdict-warn",
   "por-verificar": "verdict-warn",
   "no-llegas": "verdict-bad",
 };
 const verdictLabel = (v, labels) => esc(labels[v] ?? v);
 const VERDICT_LABELS = { "llegas-y-vuelves": "Llegas y vuelves", "ida-verificada": "Llegas; vuelta por verificar",
+  "ida-parcial": "Salida verificada; llegada estimada",
   "sin-vuelta": "Llegas; sin vuelta verificada", "no-llegas": "No llegas con el margen pedido", "por-verificar": "Por verificar" };
+const CONFIDENCE_LABELS = { verificado: "horario verificado", parcial: "parcial: salida verificada y llegada estimada",
+  estimado: "estimación orientativa", "por-verificar": "por verificar" };
+const REASON_LABELS = { "sin-corredor": "no hay corredor con horarios verificados para este trayecto",
+  "sin-servicio-dia": "no hay expediciones verificadas para ese día y temporada" };
+const windowLabel = (w) => {
+  const prefix = w.dayOffset === -1 ? "día anterior " : w.dayOffset === 1 ? "día siguiente " : "";
+  return `${prefix}${w.from}–${w.to}`;
+};
 
 // --- Enlace compartible (parámetros en el hash, nunca en el servidor) ---
 function clearHash() {
@@ -68,6 +79,7 @@ function shareText(r) {
   return [
     r.headline,
     `Resultado: ${VERDICT_LABELS[r.verdict] ?? r.verdict}`,
+    `Fiabilidad: ${CONFIDENCE_LABELS[r.scheduleConfidence] ?? r.scheduleConfidence}${r.departureWindow ? ` · salida orientativa ${windowLabel(r.departureWindow)}` : ""}`,
     `Ruta: ${r.route} · ≈${r.oneWayMin} min por trayecto (${r.oneWayRange[0]}-${r.oneWayRange[1]}), ${r.transfers} transbordo(s).`,
     `Debo estar a las ${$("t-time").value} (cita de ${$("t-dur").value} min, margen ${$("t-margin").value} min).`,
     `Verificado con ¿Puedo llegar de verdad? ${location.origin}${location.pathname}`,
@@ -175,11 +187,13 @@ $("t-go").addEventListener("click", () => {
       ? "Sin vuelta verificada tras la cita."
       : r.firstReturn.estimated
         ? `salir ≈${esc(r.firstReturn.dep)}, llegar ≈${esc(r.firstReturn.arr)} (orientativo).`
-        : `línea ${esc(r.firstReturn.line)}: ${esc(r.firstReturn.dep)} → ≈${esc(r.firstReturn.arr)}.`;
+        : `línea ${esc(r.firstReturn.line)}${r.firstReturn.partial ? " desde el intercambiador" : ""}: ${esc(r.firstReturn.dep)} → ≈${esc(r.firstReturn.arr)}.`;
     syncHashFromControls();
     $("t-out").className = `out ${VERDICT_CLASS[r.verdict] ?? ""}`;
     $("t-out").innerHTML = `<h2>${esc(r.headline)}</h2>
-      <p class="note"><strong>Resultado:</strong> ${verdictLabel(r.verdict, VERDICT_LABELS)}</p>
+      <p class="note"><strong>Resultado:</strong> ${verdictLabel(r.verdict, VERDICT_LABELS)} · <strong>Fiabilidad:</strong> ${esc(CONFIDENCE_LABELS[r.scheduleConfidence] ?? r.scheduleConfidence)}</p>
+      ${r.estimateReason ? `<p class="note"><strong>Motivo:</strong> ${esc(REASON_LABELS[r.estimateReason] ?? r.estimateReason)}.</p>` : ""}
+      ${r.departureWindow ? `<p><strong>Franja de salida orientativa:</strong> ${esc(windowLabel(r.departureWindow))}${r.departureWindow.dayOffset === -1 ? " (el día anterior)" : ""}.</p>` : ""}
       <p><strong>Ruta:</strong> ${esc(r.route)} · ≈${esc(r.oneWayMin)} min por trayecto (${esc(r.oneWayRange[0])}-${esc(r.oneWayRange[1])}), ${esc(r.transfers)} transbordo(s). Riesgo si pierdes el autobús: ${esc(r.risk)}.</p>
       <p><strong>Llegada:</strong> ${esc(r.arrivalStop)}${r.walkMin ? ` · paseo ≈${esc(r.walkMin)} min` : ""}</p>
       <p><strong>Primera vuelta tras la cita:</strong> ${back} <strong>Última vuelta útil:</strong> ${esc(r.lastReturnText)}</p>

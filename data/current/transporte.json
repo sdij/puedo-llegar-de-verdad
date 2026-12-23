@@ -66,20 +66,811 @@
           "line": "672A",
           "direct": true
         }
-      ]
+      ],
+      "onwardKey": "moncloa"
     },
     {
-      "id": "colmenar-lapaz-726",
+      "id": "cerceda-plaza-724",
+      "origin": "cerceda",
+      "destinations": [
+        "plaza-castilla",
+        "la-paz",
+        "ramon-y-cajal"
+      ],
+      "arrivalAdjust": {
+        "la-paz": 6,
+        "ramon-y-cajal": 10
+      },
+      "onwardKey": "plaza",
+      "returnDestinations": [
+        "plaza-castilla"
+      ],
+      "outbound": [
+        {
+          "table": "724H2",
+          "line": "724",
+          "matrix": {
+            "depCol": 4,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "724H1",
+          "line": "724",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 4
+          }
+        }
+      ],
+      "route": "724 Cerceda → Plaza de Castilla (parada en La Paz y Ramón y Cajal)"
+    },
+    {
+      "id": "el-boalo-plaza-724",
+      "origin": "el-boalo",
+      "destinations": [
+        "plaza-castilla"
+      ],
+      "onwardKey": "plaza",
+      "outbound": [
+        {
+          "table": "724H2",
+          "line": "724",
+          "matrix": {
+            "depCol": 3,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "724H1",
+          "line": "724",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 3
+          }
+        }
+      ],
+      "route": "724 El Boalo → Plaza de Castilla"
+    },
+    {
+      "id": "mataelpino-plaza-724",
+      "origin": "mataelpino",
+      "destinations": [
+        "plaza-castilla"
+      ],
+      "onwardKey": "plaza",
+      "outbound": [
+        {
+          "table": "724H2",
+          "line": "724",
+          "matrix": {
+            "depCol": 5,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "724H1",
+          "line": "724",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 5
+          }
+        }
+      ],
+      "route": "724 Mataelpino → Plaza de Castilla"
+    },
+    {
+      "id": "manzanares-plaza-724",
+      "origin": "manzanares-el-real",
+      "destinations": [
+        "plaza-castilla"
+      ],
+      "onwardKey": "plaza",
+      "outbound": [
+        {
+          "table": "724H2",
+          "line": "724",
+          "matrix": {
+            "depCol": 2,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "724H1",
+          "line": "724",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 2
+          }
+        }
+      ],
+      "route": "724 Manzanares el Real → Plaza de Castilla"
+    },
+    {
+      "id": "manzanares-colmenar-728",
+      "origin": "manzanares-el-real",
+      "destinations": [
+        "colmenar"
+      ],
+      "outbound": [
+        {
+          "table": "728H2",
+          "line": "728",
+          "matrix": {
+            "depCol": 2,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "728H1",
+          "line": "728",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 2
+          }
+        }
+      ],
+      "route": "728 Manzanares el Real → Colmenar Viejo"
+    },
+    {
+      "id": "soto-plaza-725-726",
+      "origin": "soto-del-real",
+      "destinations": [
+        "plaza-castilla"
+      ],
+      "onwardKey": "plaza",
+      "outbound": [
+        {
+          "table": "725H2",
+          "line": "725",
+          "matrix": {
+            "depCol": 2,
+            "arrCol": 0
+          }
+        },
+        {
+          "table": "726H2",
+          "line": "726",
+          "matrix": {
+            "depCol": 2,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "725H1",
+          "line": "725",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 2
+          }
+        },
+        {
+          "table": "726H1",
+          "line": "726",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 2
+          }
+        }
+      ],
+      "route": "725/726 Soto del Real → Plaza de Castilla"
+    },
+    {
+      "id": "soto-colmenar-728",
+      "origin": "soto-del-real",
+      "destinations": [
+        "colmenar"
+      ],
+      "outbound": [
+        {
+          "table": "728H2",
+          "line": "728",
+          "matrix": {
+            "depCol": 1,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "728H1",
+          "line": "728",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 1
+          }
+        }
+      ],
+      "route": "728 Soto del Real → Colmenar Viejo"
+    },
+    {
+      "id": "colmenar-plaza",
+      "origin": "colmenar-viejo",
+      "destinations": [
+        "plaza-castilla"
+      ],
+      "onwardKey": "plaza",
+      "rideMin": 40,
+      "outbound": [
+        {
+          "table": "724H2",
+          "line": "724",
+          "matrix": {
+            "depCol": 1,
+            "arrCol": 0
+          }
+        },
+        {
+          "table": "725H2",
+          "line": "725",
+          "matrix": {
+            "depCol": 1,
+            "arrCol": 0
+          }
+        },
+        {
+          "table": "726H2",
+          "line": "726",
+          "matrix": {
+            "depCol": 1,
+            "arrCol": 0
+          }
+        },
+        {
+          "table": "722H2",
+          "line": "722"
+        }
+      ],
+      "return": [
+        {
+          "table": "724H1",
+          "line": "724",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 1
+          }
+        },
+        {
+          "table": "725H1",
+          "line": "725",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 1
+          }
+        },
+        {
+          "table": "726H1",
+          "line": "726",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 1
+          }
+        },
+        {
+          "table": "722H1",
+          "line": "722"
+        }
+      ],
+      "route": "724/725/726/722 Colmenar Viejo → Plaza de Castilla"
+    },
+    {
+      "id": "colmenar-lapaz-ramon",
       "origin": "colmenar-viejo",
       "destinations": [
         "la-paz",
+        "ramon-y-cajal"
+      ],
+      "arrivalAdjust": {
+        "la-paz": 6,
+        "ramon-y-cajal": 10
+      },
+      "outbound": [
+        {
+          "table": "724H2",
+          "line": "724",
+          "matrix": {
+            "depCol": 1,
+            "arrCol": 0
+          }
+        },
+        {
+          "table": "725H2",
+          "line": "725",
+          "matrix": {
+            "depCol": 1,
+            "arrCol": 0
+          }
+        },
+        {
+          "table": "726H2",
+          "line": "726",
+          "matrix": {
+            "depCol": 1,
+            "arrCol": 0
+          }
+        }
+      ],
+      "route": "724/725/726 Colmenar Viejo → Hospital La Paz / Ramón y Cajal"
+    },
+    {
+      "id": "colmenar-collado-720",
+      "origin": "colmenar-viejo",
+      "destinations": [
+        "hospital",
+        "villalba",
+        "collado"
+      ],
+      "zeroWalkDestinations": [
+        "hospital",
+        "villalba",
+        "collado"
+      ],
+      "returnDestinations": [
+        "collado"
+      ],
+      "rideMin": 78,
+      "outbound": [
+        {
+          "table": "colmenarCollado720",
+          "line": "720"
+        }
+      ],
+      "return": [
+        {
+          "table": "colladoColmenar720",
+          "line": "720"
+        }
+      ],
+      "route": "720 Colmenar Viejo → Collado Villalba (hospital)"
+    },
+    {
+      "id": "moralzarzal-moncloa-671",
+      "origin": "moralzarzal",
+      "destinations": [
+        "moncloa"
+      ],
+      "onwardKey": "moncloa",
+      "rideMin": 48,
+      "outbound": [
+        {
+          "table": "671H2",
+          "line": "671"
+        }
+      ],
+      "return": [
+        {
+          "table": "671H1",
+          "line": "671"
+        }
+      ],
+      "route": "671 Moralzarzal → Moncloa"
+    },
+    {
+      "id": "moralzarzal-villalba-670",
+      "origin": "moralzarzal",
+      "destinations": [
+        "hospital",
+        "villalba",
+        "collado"
+      ],
+      "zeroWalkDestinations": [
+        "hospital",
+        "villalba"
+      ],
+      "returnDestinations": [
+        "collado"
+      ],
+      "rideMin": 22,
+      "outbound": [
+        {
+          "table": "670H2",
+          "line": "670"
+        }
+      ],
+      "return": [
+        {
+          "table": "670H1",
+          "line": "670"
+        }
+      ],
+      "route": "670 Moralzarzal → Hospital General de Villalba / Collado"
+    },
+    {
+      "id": "collado-moncloa-673-687",
+      "origin": "collado-villalba",
+      "destinations": [
+        "moncloa"
+      ],
+      "onwardKey": "moncloa",
+      "rideMin": 38,
+      "outbound": [
+        {
+          "table": "673H2",
+          "line": "673"
+        },
+        {
+          "table": "687H2",
+          "line": "687"
+        }
+      ],
+      "return": [
+        {
+          "table": "673H1",
+          "line": "673"
+        },
+        {
+          "table": "687H1",
+          "line": "687"
+        }
+      ],
+      "route": "673/687 Collado Villalba → Moncloa"
+    },
+    {
+      "id": "collado-plaza-876",
+      "origin": "collado-villalba",
+      "destinations": [
         "plaza-castilla"
       ],
-      "matrix": "726H2",
-      "line": "726",
+      "onwardKey": "plaza",
+      "rideMin": 67,
+      "outbound": [
+        {
+          "table": "876H2",
+          "line": "876"
+        }
+      ],
+      "return": [
+        {
+          "table": "876H1",
+          "line": "876"
+        }
+      ],
+      "route": "876 Collado Villalba → Plaza de Castilla"
+    },
+    {
+      "id": "collado-escorial-660",
+      "origin": "collado-villalba",
+      "destinations": [
+        "escorial"
+      ],
+      "zeroWalkDestinations": [
+        "escorial"
+      ],
+      "rideMin": 28,
+      "outbound": [
+        {
+          "table": "660H2",
+          "line": "660"
+        }
+      ],
+      "route": "660 Collado Villalba → Hospital El Escorial"
+    },
+    {
+      "id": "collado-puerta-685",
+      "origin": "collado-villalba",
+      "destinations": [
+        "puerta-hierro"
+      ],
+      "outbound": [
+        {
+          "table": "685H2",
+          "line": "685",
+          "matrix": {
+            "depCol": 3,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "685H1",
+          "line": "685",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 3
+          }
+        }
+      ],
+      "route": "685 Collado Villalba → Hospital Puerta de Hierro"
+    },
+    {
+      "id": "collado-colmenar-720",
+      "origin": "collado-villalba",
+      "destinations": [
+        "colmenar"
+      ],
+      "rideMin": 78,
+      "outbound": [
+        {
+          "table": "colladoColmenar720",
+          "line": "720"
+        }
+      ],
+      "return": [
+        {
+          "table": "colmenarCollado720",
+          "line": "720"
+        }
+      ],
+      "route": "720 Collado Villalba → Colmenar Viejo"
+    },
+    {
+      "id": "alpedrete-moncloa-681",
+      "origin": "alpedrete",
+      "destinations": [
+        "moncloa"
+      ],
+      "onwardKey": "moncloa",
+      "rideMin": 52,
+      "outbound": [
+        {
+          "table": "681H2",
+          "line": "681"
+        }
+      ],
+      "return": [
+        {
+          "table": "681H1",
+          "line": "681"
+        }
+      ],
+      "route": "681 Alpedrete → Moncloa"
+    },
+    {
+      "id": "alpedrete-villalba-680",
+      "origin": "alpedrete",
+      "destinations": [
+        "hospital",
+        "villalba"
+      ],
+      "zeroWalkDestinations": [
+        "hospital",
+        "villalba"
+      ],
+      "outbound": [
+        {
+          "table": "680H2",
+          "line": "680",
+          "matrix": {
+            "depCol": 1,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "680H1",
+          "line": "680",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 1
+          }
+        }
+      ],
+      "route": "680 directa Alpedrete → Hospital General de Villalba"
+    },
+    {
+      "id": "alpedrete-puerta-685",
+      "origin": "alpedrete",
+      "destinations": [
+        "puerta-hierro"
+      ],
+      "outbound": [
+        {
+          "table": "685H2",
+          "line": "685",
+          "matrix": {
+            "depCol": 4,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "685H1",
+          "line": "685",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 4
+          }
+        }
+      ],
+      "route": "685 Alpedrete → Hospital Puerta de Hierro"
+    },
+    {
+      "id": "guadarrama-moncloa-682",
+      "origin": "guadarrama",
+      "destinations": [
+        "moncloa"
+      ],
+      "onwardKey": "moncloa",
+      "rideMin": 58,
+      "outbound": [
+        {
+          "table": "682H2",
+          "line": "682"
+        }
+      ],
+      "return": [
+        {
+          "table": "682H1",
+          "line": "682"
+        }
+      ],
+      "route": "682 Guadarrama → Moncloa"
+    },
+    {
+      "id": "guadarrama-villalba-680",
+      "origin": "guadarrama",
+      "destinations": [
+        "hospital",
+        "villalba"
+      ],
+      "zeroWalkDestinations": [
+        "hospital",
+        "villalba"
+      ],
+      "outbound": [
+        {
+          "table": "680H2",
+          "line": "680",
+          "matrix": {
+            "depCol": 2,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "680H1",
+          "line": "680",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 2
+          }
+        }
+      ],
+      "route": "680 directa Guadarrama → Hospital General de Villalba"
+    },
+    {
+      "id": "guadarrama-puerta-685",
+      "origin": "guadarrama",
+      "destinations": [
+        "puerta-hierro"
+      ],
+      "outbound": [
+        {
+          "table": "685H2",
+          "line": "685",
+          "matrix": {
+            "depCol": 5,
+            "arrCol": 0
+          }
+        }
+      ],
+      "return": [
+        {
+          "table": "685H1",
+          "line": "685",
+          "matrix": {
+            "depCol": 0,
+            "arrCol": 5
+          }
+        }
+      ],
+      "route": "685 Guadarrama → Hospital Puerta de Hierro"
+    },
+    {
+      "id": "el-boalo-lapaz-ramon",
+      "origin": "el-boalo",
+      "destinations": [
+        "la-paz",
+        "ramon-y-cajal"
+      ],
       "arrivalAdjust": {
-        "la-paz": 6
-      }
+        "la-paz": 6,
+        "ramon-y-cajal": 10
+      },
+      "outbound": [
+        {
+          "table": "724H2",
+          "line": "724",
+          "matrix": {
+            "depCol": 3,
+            "arrCol": 0
+          }
+        }
+      ],
+      "route": "724 El Boalo → Hospital La Paz / Ramón y Cajal"
+    },
+    {
+      "id": "manzanares-lapaz-ramon",
+      "origin": "manzanares-el-real",
+      "destinations": [
+        "la-paz",
+        "ramon-y-cajal"
+      ],
+      "arrivalAdjust": {
+        "la-paz": 6,
+        "ramon-y-cajal": 10
+      },
+      "outbound": [
+        {
+          "table": "724H2",
+          "line": "724",
+          "matrix": {
+            "depCol": 2,
+            "arrCol": 0
+          }
+        }
+      ],
+      "route": "724 Manzanares el Real → Hospital La Paz / Ramón y Cajal"
+    },
+    {
+      "id": "mataelpino-lapaz-ramon",
+      "origin": "mataelpino",
+      "destinations": [
+        "la-paz",
+        "ramon-y-cajal"
+      ],
+      "arrivalAdjust": {
+        "la-paz": 6,
+        "ramon-y-cajal": 10
+      },
+      "outbound": [
+        {
+          "table": "724H2",
+          "line": "724",
+          "matrix": {
+            "depCol": 5,
+            "arrCol": 0
+          }
+        }
+      ],
+      "route": "724 Mataelpino → Hospital La Paz / Ramón y Cajal"
+    },
+    {
+      "id": "soto-lapaz-ramon",
+      "origin": "soto-del-real",
+      "destinations": [
+        "la-paz",
+        "ramon-y-cajal"
+      ],
+      "arrivalAdjust": {
+        "la-paz": 6,
+        "ramon-y-cajal": 10
+      },
+      "outbound": [
+        {
+          "table": "725H2",
+          "line": "725",
+          "matrix": {
+            "depCol": 2,
+            "arrCol": 0
+          }
+        },
+        {
+          "table": "726H2",
+          "line": "726",
+          "matrix": {
+            "depCol": 2,
+            "arrCol": 0
+          }
+        }
+      ],
+      "route": "725/726 Soto del Real → Hospital La Paz / Ramón y Cajal"
     }
   ],
   "origins": {

@@ -36,8 +36,12 @@ workflow de despliegue.
   pueblos cercanos por origen en `cuidados.json > nearbyTowns`. Se editan a
   mano y pasan por la misma validación (un candidato que los toque queda en
   cuarentena en Cuidados; en Transporte toda promoción ya es revisión humana).
-- La cobertura esperada (orígenes, casos, hospitales) se declara en
-  `config/coverage.json` y la aplica `scripts/validate.mjs`.
+- La cobertura esperada (orígenes, corredores, tablas de líneas y
+  matriciales, fuentes PDF, casos y hospitales) se declara en
+  `config/coverage.json`; la aplica `scripts/validate.mjs` y se resume con
+  `npm run coverage`. La extracción de horarios desde PDF CRTM es asistida:
+  `npm run extract:transporte` genera un candidato en `/tmp` con avisos y
+  revisión humana obligatoria, sin tocar `data/current`.
 
 ### Workflows
 
@@ -132,7 +136,9 @@ de publicación y operación:
 ```bash
 npm test            # cálculo + pipeline + build estático
 npm run build       # genera dist/ (validando datos antes)
-npm run validate    # esquema y rangos de data/current
+npm run validate    # esquema, rangos y cobertura de data/current
+npm run coverage    # informe de cobertura y horarios verificados/parciales/estimados
+npm run extract:transporte -- --id 8653H1 --pdf-dir /tmp/crtm --out /tmp/candidato.json
 npm run update:transporte   # o update:salud / update:cuidados
 npm start           # solo vista previa local con Node; producción es estática
 ```
@@ -154,8 +160,9 @@ el mismo día; recuperación de `data/current` desde `current.old` si una
 promoción murió a medias; fallo parcial de fuente que no pierde cambios
 pendientes; `nearbyTowns`, `defaults`, `corridors` y `directHospitalGateways`
 que gobiernan el cálculo desde los datos (incluido `direct: true` para
-expediciones preferentes); validación que rechaza corredores, gateways y datos
-de salud/cuidados mal definidos; build con rutas relativas, service worker
+expediciones preferentes); validación que rechaza corredores, gateways, cobertura incompleta y datos
+de salud/cuidados mal definidos; extracción de rejillas/frecuencias y
+cobertura de escenarios; build con rutas relativas, service worker
 versionado para subruta de Pages, iconos PNG precacheados, botón de reintento
 en fallo de carga, tema oscuro e impresión, y enlace compartible (Transporte,
 Salud y Cuidados) que se sincroniza al cambiar los controles.

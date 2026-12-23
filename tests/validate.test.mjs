@@ -31,8 +31,10 @@ async function assertRejected(layer, cases) {
   }
 }
 
-const listCorridor = (t) => t.corridors.find((c) => c.outbound);
-const matrixCorridor = (t) => t.corridors.find((c) => c.matrix);
+const listCorridor = (t) => t.corridors.find((c) => c.outbound && c.rideMin);
+const matrixCorridor = (t) => t.corridors.find((c) => c.outbound?.some((e) => e.matrix));
+const matrixEntry = (c) => c.outbound.find((e) => e.matrix);
+const adjustCorridor = (t) => t.corridors.find((c) => c.arrivalAdjust && c.destinations.includes("la-paz") && c.destinations.length === 2);
 
 test("los datos actuales pasan la validación", () => {
   const r = spawnSync(process.execPath, [validatorPath], { cwd: root, encoding: "utf8" });
@@ -45,14 +47,20 @@ test("validate rechaza corredores y gateways mal definidos", async () => {
     ["origen desconocido", (t) => { listCorridor(t).origin = "sitio-inexistente"; }, /origen desconocido/],
     ["destino desconocido", (t) => { listCorridor(t).destinations.push("hospital-inexistente"); }, /destino desconocido hospital-inexistente/],
     ["rideMin obligatorio", (t) => { delete listCorridor(t).rideMin; }, /rideMin: obligatorio/],
-    ["tabla outbound inexistente", (t) => { listCorridor(t).outbound[0].table = "noExiste"; }, /outbound: entrada inválida/],
+    ["tabla outbound inexistente", (t) => { listCorridor(t).outbound[0].table = "noExiste"; }, /tabla inexistente noExiste/],
     ["direct no booleano", (t) => { listCorridor(t).outbound[1].direct = "sí"; }, /direct debe ser booleano/],
     ["id duplicado", (t) => { t.corridors[1].id = t.corridors[0].id; }, /id duplicado/],
     ["corredor solapado", (t) => { t.corridors.push({ ...structuredClone(listCorridor(t)), id: "otro-corredor" }); }, /ya cubierto por/],
+    ["fuentes PDF de menos", (t) => { t.pdfSources.pop(); }, /pdfSources: deben ser 18 fuentes/],
+    ["corredores de menos", (t) => { t.corridors.pop(); }, /corridors: deben ser 28 corredores/],
     ["zeroWalkDestinations fuera de destinos", (t) => { listCorridor(t).zeroWalkDestinations.push("inventado"); }, /zeroWalkDestinations\.inventado: destino no cubierto/],
-    ["matrix inexistente", (t) => { matrixCorridor(t).matrix = "999X"; }, /matrix: tabla inexistente/],
-    ["arrivalAdjust fuera de destinos", (t) => { matrixCorridor(t).arrivalAdjust = { fjd: 5 }; }, /arrivalAdjust\.fjd: destino no cubierto/],
-    ["arrivalAdjust fuera de rango", (t) => { matrixCorridor(t).arrivalAdjust = { "la-paz": 99 }; }, /arrivalAdjust\.la-paz: ajuste fuera de rango/],
+    ["matrix inexistente", (t) => { matrixEntry(matrixCorridor(t)).table = "999X"; }, /tabla matricial inexistente 999X/],
+    ["matrix sin columnas", (t) => { matrixEntry(matrixCorridor(t)).matrix.depCol = "x"; }, /matrix: debe tener depCol\/arrCol enteros/],
+    ["arrivalAdjust fuera de destinos", (t) => { adjustCorridor(t).arrivalAdjust = { fjd: 5 }; }, /arrivalAdjust\.fjd: destino no cubierto/],
+    ["arrivalAdjust fuera de rango", (t) => { adjustCorridor(t).arrivalAdjust = { "la-paz": 99 }; }, /arrivalAdjust\.la-paz: ajuste fuera de rango/],
+    ["returnDestinations fuera de destinos", (t) => { t.corridors.find((c) => c.returnDestinations).returnDestinations = ["inventado"]; }, /returnDestinations\.inventado: destino no cubierto/],
+    ["onwardKey desconocido", (t) => { listCorridor(t).onwardKey = "inventado"; }, /onwardKey: intercambiador desconocido inventado/],
+    ["returnOffset fuera de rango", (t) => { listCorridor(t).returnOffset = { moncloa: 999 }; }, /returnOffset\.moncloa: ajuste fuera de rango/],
     ["directHospitalGateways hospital desconocido", (t) => { t.directHospitalGateways["creencias"] = "x"; }, /directHospitalGateways\.creencias: hospital desconocido/],
     ["directHospitalGateways gateway inexistente", (t) => { t.directHospitalGateways.villalba = "villalvba"; }, /gateway villalvba no existe en gatewayTravel/],
   ]);

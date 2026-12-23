@@ -20,12 +20,23 @@ export const dur = (min) => {
   return total < 60 ? `${total} min` : `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")} min`;
 };
 
+const DAY_LABELS = { laborable: "laborable", sabado: "sábado", domingo: "domingo/festivo" };
+const SEASONS = ["oct-jun", "jul-sep", "agosto"];
+const safeParse = (token) => {
+  if (typeof token !== "string" || !token.trim() || token.trim() === "-") return null;
+  try { return parseTime(token); } catch { return null; }
+};
+const clockList = (raw) => typeof raw === "string"
+  ? raw.split(/[\s,;]+/).filter(Boolean).map(safeParse).filter((v) => v !== null).sort((a, b) => a - b)
+  : [];
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
 function travelTemplate(t, origin, hospital) {
   if (origin === "cerceda" && t.cercedaHospitalTravel[hospital]) {
     const u = t.cercedaHospitalTravel[hospital];
     return { route: u.route, oneWayMin: u.oneWayMin, oneWayRange: u.oneWayRange, transfers: u.transfers,
       criticalGapMin: u.criticalGapMin, criticalText: u.criticalText, arrivalStop: u.arrivalStop,
-      walkMin: u.walkMin, status: u.status, travelConfidence: "verificado", uncertaintyDays: u.uncertaintyDays ?? 0,
+      walkMin: u.walkMin, status: u.status, uncertaintyDays: u.uncertaintyDays ?? 0,
       firstArrivalText: u.firstArrivalText, lastReturnText: u.lastReturnText, forTenText: u.forTenText };
   }
   const g = t.gatewayTravel[origin] ?? {};
@@ -47,59 +58,158 @@ function travelTemplate(t, origin, hospital) {
     criticalText: "El enlace o la frecuencia del tramo principal manda; confirma en CRTM.",
     arrivalStop: "Parada del hospital (verifica la exacta en CRTM)", walkMin: 5,
     status: hasRoute ? (oneWay > 120 || best.transfers >= 3 ? "verificado-poco-razonable" : "estimado") : "por-verificar",
-    travelConfidence: hasRoute ? "estimado" : "por-verificar",
     uncertaintyDays: best.uncertainty ?? 0.5, firstArrivalText: "Por verificar en CRTM",
     lastReturnText: "Por verificar en CRTM", forTenText: "" };
 }
 
 // Corredores con expediciones verificadas: viven en transporte.json > corridors.
-// kind "list": tablas de salidas (outbound/return) con rideMin; kind "matrix":
-// tabla de dobles horas (matrix + line + arrivalAdjust por destino).
+// Cada dirección (outbound/return) es una lista de entradas de tabla:
+// - tablas de minutos (p. ej. cercedaMoncloa672), tablas de líneas (672H2…)
+// - tablas matriciales con columnas explícitas { depCol, arrCol }.
+// Un corredor con onwardKey se puede componer con onwardTravel para dar una
+// ida parcial: salida verificada + enlace estimado al hospital.
 function findCorridor(t, origin, destination) {
   return (t.corridors ?? []).find((c) => c?.origin === origin
     && Array.isArray(c.destinations) && c.destinations.includes(destination)) ?? null;
 }
-
+function outboundEntries(c) {
+  if (Array.isArray(c.outbound)) return c.outbound;
+  if (c.matrix) return [{ table: c.matrix, line: c.line, matrix: c.matrixColumns ?? { depCol: 1, arrCol: 0 } }];
+  return [];
+}
+function returnEntries(c) {
+  if (Array.isArray(c.return)) return c.return;
+  if (c.returnMatrix) return [{ table: c.returnMatrix, line: c.line, matrix: c.returnMatrixColumns ?? c.matrixColumns ?? { depCol: 1, arrCol: 0 } }];
+  return [];
+}
 function corridorRideMin(corridor) {
   return corridor.rideMin ?? 58;
 }
-
 function corridorWalk(t, corridor, destination, tpl) {
   if (corridor.zeroWalkDestinations?.includes(destination)) return 0;
   return tpl.walkMin ?? t.defaults?.defaultWalkMin ?? 7;
 }
-
-function knownDepartures(t, origin, destination, dayType, season, tpl) {
-  const corridor = findCorridor(t, origin, destination);
-  if (!corridor) return null;
-  if (corridor.matrix) {
-    const table = t.schedules.matrixLines?.[corridor.matrix]?.[dayType === "laborable" ? "laborable" : "finde"] ?? "";
-    const adjust = corridor.arrivalAdjust?.[destination] ?? 0;
-    return table.split(";").map((row) => row.split(",")).filter((c) => c[1] && c[1] !== "-" && c[0] !== "-")
-      .map((c) => ({ line: corridor.line, dep: parseTime(c[1]), arr: parseTime(c[0]) - adjust }))
-      .sort((x, y) => x.dep - y.dep);
+function arrayTableTimes(t, table, dayType, season) {
+  const tbl = t.schedules?.[table];
+  if (!isObj(tbl) || Array.isArray(tbl)) return null;
+  if (Array.isArray(tbl.laborable) || Array.isArray(tbl.finde)) {
+    const rows = tbl[dayType === "laborable" ? "laborable" : "finde"];
+    if (!Array.isArray(rows)) return [];
+    return rows.map((r) => (typeof r === "number" ? r : r?.dep)).filter(Number.isFinite).sort((a, b) => a - b);
   }
-  if (!corridor.outbound?.length) return null;
   const key = dayType === "laborable" ? `laborable:${season}` : dayType;
-  const rideMin = corridorRideMin(corridor);
-  const walk = corridorWalk(t, corridor, destination, tpl);
-  return corridor.outbound
-    .flatMap((e) => (t.schedules[e.table]?.[key] ?? []).map((dep) => ({ line: e.line, dep, arr: dep + rideMin + walk, direct: e.direct === true })))
-    .sort((x, y) => x.dep - y.dep);
+  const rows = tbl[key];
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r) => (typeof r === "number" ? r : r?.dep)).filter(Number.isFinite).sort((a, b) => a - b);
+}
+function lineTableTimes(t, table, dayType, season) {
+  const tbl = t.schedules?.lines?.[table];
+  if (!isObj(tbl)) return null;
+  const raw = dayType === "laborable" ? tbl.laborable?.[season] : tbl[dayType];
+  return clockList(raw);
+}
+function entryDepartures(t, corridor, entry, { direction, destination, dayType, season, tpl, onward, gatewayDest }) {
+  if (entry.matrix) {
+    const days = t.schedules?.matrixLines?.[entry.table];
+    if (!isObj(days)) return [];
+    const raw = days[dayType === "laborable" ? "laborable" : "finde"] ?? "";
+    const { depCol, arrCol } = entry.matrix;
+    const adjust = direction === "out" ? (corridor.arrivalAdjust?.[destination === gatewayDest ? gatewayDest : destination] ?? 0) : 0;
+    const offset = direction === "return" ? (corridor.returnOffset?.[destination] ?? 0) : 0;
+    const out = [];
+    for (const row of String(raw).split(";").filter(Boolean)) {
+      const cols = row.split(",");
+      let dep = safeParse(cols[depCol]); const arrBase = safeParse(cols[arrCol]);
+      if (dep === null || arrBase === null) continue;
+      dep += offset;
+      const arr = arrBase - adjust + (onward ? onward.min : 0);
+      out.push({ line: entry.line, dep, arr, direct: entry.direct === true });
+    }
+    return out.sort((a, b) => a.dep - b.dep);
+  }
+  const times = arrayTableTimes(t, entry.table, dayType, season) ?? lineTableTimes(t, entry.table, dayType, season);
+  if (times === null) return [];
+  const ride = corridorRideMin(corridor);
+  const offset = direction === "return" ? (corridor.returnOffset?.[destination] ?? 0) : 0;
+  return times.map((dep) => {
+    const depOut = dep + offset;
+    const arr = direction === "out"
+      ? depOut + ride + (onward ? onward.min : corridorWalk(t, corridor, destination, tpl))
+      : depOut + ride;
+    return { line: entry.line, dep: depOut, arr, direct: entry.direct === true };
+  }).sort((x, y) => x.dep - y.dep);
 }
 
-function knownReturnDepartures(t, origin, destination, dayType, season, tpl) {
-  const corridor = findCorridor(t, origin, destination);
-  if (!corridor?.return?.length) return null;
-  const key = dayType === "laborable" ? `laborable:${season}` : dayType;
-  const rideMin = corridorRideMin(corridor);
-  const walk = corridorWalk(t, corridor, destination, tpl);
-  return corridor.return
-    .flatMap(({ table, line }) => (t.schedules[table]?.[key] ?? []).map((dep) => ({ line, dep, arr: dep + rideMin, readyMin: walk })))
-    .sort((x, y) => x.dep - y.dep);
+function resolveOutbound(t, origin, destination, dayType, season, tpl) {
+  const direct = findCorridor(t, origin, destination);
+  let corridorSeen = false;
+  if (direct) {
+    corridorSeen = true;
+    const deps = outboundEntries(direct).flatMap((entry) =>
+      entryDepartures(t, direct, entry, { direction: "out", destination, dayType, season, tpl }))
+      .sort((a, b) => a.dep - b.dep);
+    if (deps.length) return { mode: "full", deps, corridor: direct };
+  }
+  const partial = [];
+  for (const corridor of t.corridors ?? []) {
+    if (corridor.origin !== origin || !corridor.onwardKey) continue;
+    const onward = t.onwardTravel?.[corridor.onwardKey]?.[destination];
+    if (!onward) continue;
+    corridorSeen = true;
+    const gwDest = corridor.destinations?.includes(corridor.onwardKey)
+      ? corridor.onwardKey
+      : corridor.onwardKey === "plaza" ? "plaza-castilla" : corridor.onwardKey;
+    for (const entry of outboundEntries(corridor)) {
+      for (const dep of entryDepartures(t, corridor, entry, {
+        direction: "out", destination: gwDest, dayType, season, tpl, onward, gatewayDest: gwDest,
+      })) partial.push({ ...dep, partial: true, route: `${corridor.route ?? entry.line} + ${onward.route}` });
+    }
+  }
+  if (partial.length) return { mode: "partial", deps: partial.sort((a, b) => a.dep - b.dep) };
+  return { mode: "none", reason: corridorSeen ? "sin-servicio-dia" : "sin-corredor" };
 }
 
-const SEASONS = ["oct-jun", "jul-sep", "agosto"];
+function returnEligible(corridor, destination) {
+  return corridor.returnDestinations === undefined || corridor.returnDestinations.includes(destination);
+}
+function resolveReturn(t, origin, destination, dayType, season, tpl) {
+  const direct = findCorridor(t, origin, destination);
+  if (direct && returnEligible(direct, destination)) {
+    const deps = returnEntries(direct).flatMap((entry) =>
+      entryDepartures(t, direct, entry, { direction: "return", destination, dayType, season, tpl }))
+      .sort((a, b) => a.dep - b.dep);
+    if (returnEntries(direct).length) return { deps, partial: false, corridor: direct };
+  }
+  for (const corridor of t.corridors ?? []) {
+    if (corridor.origin !== origin || !corridor.onwardKey || !returnEligible(corridor, destination)) continue;
+    const onward = t.onwardTravel?.[corridor.onwardKey]?.[destination];
+    if (!onward || onward.min < 0) continue;
+    const gwDest = corridor.destinations?.includes(corridor.onwardKey)
+      ? corridor.onwardKey
+      : corridor.onwardKey === "plaza" ? "plaza-castilla" : corridor.onwardKey;
+    const entries = returnEntries(corridor);
+    if (!entries.length) continue;
+    const deps = entries.flatMap((entry) => entryDepartures(t, corridor, entry, {
+      direction: "return", destination: gwDest, dayType, season, tpl, gatewayDest: gwDest,
+    })).sort((a, b) => a.dep - b.dep);
+    return { deps, partial: true, corridor, accessMin: onward.min };
+  }
+  return null;
+}
+
+function estimateWindow(tpl, cutoff) {
+  const range = Array.isArray(tpl.oneWayRange) && tpl.oneWayRange.length === 2 ? tpl.oneWayRange : [tpl.oneWayMin, tpl.oneWayMin];
+  const fromMin = cutoff - range[1];
+  const toMin = cutoff - range[0];
+  const dayOffsetFrom = Math.floor(fromMin / 1440);
+  const dayOffsetTo = Math.floor(toMin / 1440);
+  return { from: fmt(fromMin), to: fmt(toMin), fromMin, toMin,
+    dayOffset: dayOffsetFrom === dayOffsetTo ? dayOffsetFrom : null };
+}
+function windowText(window) {
+  const prefix = window.dayOffset === -1 ? "día anterior " : window.dayOffset === 1 ? "día siguiente " : "";
+  return `${prefix}${window.from}–${window.to}`;
+}
 
 function validateTransportInput(data, t, { origin, destination, dayType, arriveBy, durationMin, marginMin, season }) {
   if (!t?.origins?.[origin]) throw new Error(`Origen desconocido: ${origin}`);
@@ -126,83 +236,114 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
         criticalGapMin: interchange.criticalGapMin ?? 45,
         criticalText: "Confirma frecuencia y última vuelta en CRTM.",
         arrivalStop: t.interchanges[destination]?.detail ?? destination, walkMin: 0,
-        status: "estimado", travelConfidence: "estimado", uncertaintyDays: 0.5, lastReturnText: "Por verificar en CRTM" };
+        status: "estimado", lastReturnText: "Por verificar en CRTM" };
   const holidayNotice = t.notices?.holidays;
   const cutoff = target - marginMin;
-  const deps = knownDepartures(t, origin, destination, dayType, season, tpl);
-  const hasVerifiedDepartures = Boolean(deps?.length);
-  let recommended = null, exact = false;
+  const outbound = resolveOutbound(t, origin, destination, dayType, season, tpl);
+  const hasVerifiedDepartures = outbound.mode !== "none";
+  let recommended = null, exact = false, departureExact = false, estimateReason = null, departureWindow = null;
 
   if (hasVerifiedDepartures) {
-    const ok = deps.filter((d) => d.arr <= cutoff);
+    const ok = outbound.deps.filter((d) => d.arr <= cutoff);
     recommended = ok[ok.length - 1] ?? null;
-    exact = Boolean(recommended);
+    exact = outbound.mode === "full" && Boolean(recommended);
+    departureExact = Boolean(recommended);
     // Si un directo (marcado direct: true en el corredor) sale casi a la vez
     // que la última opción, se prefiere: menos paradas y más colchón.
     const directWindow = t.defaults?.directPreferenceMin ?? 10;
-    const direct = ok.filter((d) => d.direct && recommended && recommended.dep - d.dep <= directWindow);
+    const direct = ok.filter((d) => d.direct && outbound.mode === "full" && recommended && recommended.dep - d.dep <= directWindow);
     if (direct.length) recommended = direct[direct.length - 1];
-    if (!recommended) recommended = deps[0];
+    if (!recommended) recommended = outbound.deps[0];
   } else {
+    estimateReason = outbound.reason;
     const dep = cutoff - tpl.oneWayMin;
-    recommended = { line: tpl.route.split(" ")[0], dep, arr: dep + tpl.oneWayMin, estimated: true };
+    departureWindow = estimateWindow(tpl, cutoff);
+    recommended = { line: null, dep, arr: dep + tpl.oneWayMin, estimated: true };
   }
 
   const end = target + durationMin;
-  const readyForReturn = end + (tpl.walkMin ?? 0);
-  const returnDeps = knownReturnDepartures(t, origin, destination, dayType, season, tpl);
+  const returnInfo = resolveReturn(t, origin, destination, dayType, season, tpl);
+  const readyForReturn = end + (tpl.walkMin ?? 0) + (returnInfo?.accessMin ?? 0);
+  const returnDeps = returnInfo?.deps ?? null;
   const returnCandidate = returnDeps ? returnDeps.find((d) => d.dep >= readyForReturn) : null;
   const returnVerified = Boolean(returnCandidate);
-  const noReturn = Boolean(returnDeps && !returnCandidate);
+  const returnPartial = Boolean(returnVerified && returnInfo?.partial);
+  const noReturn = Boolean(returnDeps && returnDeps.length && !returnCandidate);
   const firstReturn = returnVerified
-    ? { line: returnCandidate.line, dep: fmt(returnCandidate.dep), arr: fmt(returnCandidate.arr), estimated: false, available: true }
+    ? { line: returnCandidate.line, dep: fmt(returnCandidate.dep), arr: fmt(returnCandidate.arr), estimated: false, partial: returnPartial, available: true }
     : noReturn
       ? { line: null, dep: null, arr: null, estimated: false, available: false }
       : { line: null, dep: fmt(readyForReturn), arr: fmt(readyForReturn + tpl.oneWayMin), estimated: true, available: true };
   const poco = tpl.oneWayMin > 120 || tpl.transfers >= 3 || tpl.status === "verificado-poco-razonable";
   const missedMargin = hasVerifiedDepartures && recommended.arr > cutoff;
-  const weekendUnverified = dayType !== "laborable" && !hasVerifiedDepartures;
+  const scheduleConfidence = outbound.mode === "full" ? "verificado"
+    : outbound.mode === "partial" ? "parcial" : "estimado";
+  const travelConfidence = outbound.mode === "full" ? "verificado"
+    : outbound.mode === "partial" ? "parcial"
+      : tpl.status === "por-verificar" ? "por-verificar" : "estimado";
   const verdict = missedMargin ? "no-llegas"
     : !hasVerifiedDepartures ? "por-verificar"
-      : noReturn ? "sin-vuelta"
-        : returnVerified ? "llegas-y-vuelves" : "ida-verificada";
+      : outbound.mode === "partial" && !noReturn && !returnVerified ? "ida-parcial"
+        : noReturn ? "sin-vuelta"
+          : returnVerified ? "llegas-y-vuelves" : "ida-verificada";
+  const route = recommended?.route ?? outbound.corridor?.route ?? tpl.route;
+  const depMarker = departureExact ? "" : "≈";
+  const arrMarker = outbound.mode === "full" && exact ? "" : "≈";
+  const dayLabel = DAY_LABELS[dayType];
   let headline;
   if (missedMargin) {
+    const estimated = outbound.mode === "full" ? "" : " estimada";
     headline = recommended.arr > target
-      ? `No llegas a las ${arriveBy}: la primera llegada estimada es ≈${fmt(recommended.arr)}`
-      : `No llegas con ${marginMin} min de margen a las ${arriveBy}: la primera llegada es ≈${fmt(recommended.arr)}`;
+      ? `No llegas a las ${arriveBy}: la primera llegada${estimated} es ≈${fmt(recommended.arr)}`
+      : `No llegas con ${marginMin} min de margen a las ${arriveBy}: la primera llegada${estimated} es ≈${fmt(recommended.arr)}`;
   } else if (!hasVerifiedDepartures) {
-    headline = `Sin expedición verificada para este trayecto/día: estimación orientativa de salida ≈${fmt(recommended.dep)} (${recommended.line}) y llegada ≈${fmt(recommended.arr)}. Confirma en CRTM.`;
+    const cause = estimateReason === "sin-servicio-dia"
+      ? `Sin expediciones verificadas para ${dayType === "laborable" ? `laborable (${season})` : dayLabel} en este trayecto`
+      : "Sin horario verificado para este trayecto";
+    headline = `${cause}: salida orientativa entre ${windowText(departureWindow)} (${route}) y llegada ≈${fmt(recommended.arr)}. Confirma en CRTM.`;
+  } else if (outbound.mode === "partial") {
+    const tail = noReturn ? "No hay vuelta verificada tras la cita."
+      : returnVerified && !returnPartial ? `Primera vuelta verificada: ${fmt(returnCandidate.dep)} (${returnCandidate.line}) → ≈${fmt(returnCandidate.arr)}.`
+        : "Vuelta por verificar.";
+    headline = `Salida verificada ${fmt(recommended.dep)} (${recommended.line}); llegada estimada ≈${fmt(recommended.arr)} (enlace por confirmar). ${tail}`;
   } else if (noReturn) {
-    headline = `Llegas a las ${arriveBy} (salida ${exact ? "" : "≈"}${fmt(recommended.dep)}, ${recommended.line}), pero no hay vuelta verificada tras la cita.`;
+    headline = `Llegas a las ${arriveBy} (salida ${depMarker}${fmt(recommended.dep)}, ${recommended.line}), pero no hay vuelta verificada tras la cita.`;
   } else if (!returnVerified) {
-    headline = `Sal a las ${exact ? "" : "≈"}${fmt(recommended.dep)} (${recommended.line}) y llegas ≈${fmt(recommended.arr)}. Vuelta por verificar.`;
+    headline = `Sal a las ${depMarker}${fmt(recommended.dep)} (${recommended.line}) y llegas ${arrMarker}${fmt(recommended.arr)}. Vuelta por verificar.`;
+  } else if (returnPartial) {
+    headline = `Sal a las ${depMarker}${fmt(recommended.dep)} (${recommended.line}) y llegas ${arrMarker}${fmt(recommended.arr)}. Primera vuelta desde el intercambiador: ${fmt(returnCandidate.dep)} (${returnCandidate.line}) → ≈${fmt(returnCandidate.arr)}.`;
   } else {
-    headline = `Sal a las ${exact ? "" : "≈"}${fmt(recommended.dep)} (${recommended.line}) y llegas ≈${fmt(recommended.arr)}. Primera vuelta verificada: ${fmt(returnCandidate.dep)} (${returnCandidate.line}) → ≈${fmt(returnCandidate.arr)}.`;
+    headline = `Sal a las ${depMarker}${fmt(recommended.dep)} (${recommended.line}) y llegas ${arrMarker}${fmt(recommended.arr)}. Primera vuelta verificada: ${fmt(returnCandidate.dep)} (${returnCandidate.line}) → ≈${fmt(returnCandidate.arr)}.`;
   }
 
+  const warnings = [
+    "Sin tiempo real en interurbanos: confirma en crtm.es antes de viajar.",
+    ...(!hasVerifiedDepartures
+      ? [`Sin expedición verificada (${estimateReason === "sin-servicio-dia" ? "sin servicio ese día/temporada" : "trayecto sin corredor"}): la hora es orientativa y no hay veredicto firme.`]
+      : []),
+    ...(outbound.mode === "partial" ? ["Salida verificada; la llegada al destino es estimada desde el intercambiador: confirma el tramo final en CRTM."] : []),
+    ...(hasVerifiedDepartures && !returnVerified && !noReturn ? ["La vuelta no tiene expedición verificada: la hora de vuelta es orientativa."] : []),
+    ...(returnPartial ? ["La vuelta verificada sale del intercambiador: el tramo desde el destino hasta allí es estimado."] : []),
+    ...(noReturn ? ["No hay vuelta verificada tras la cita: revisa la última vuelta y valora otro medio."] : []),
+    ...(poco ? ["Verificado, pero poco razonable: más de ~2 h por trayecto o 3+ transbordos."] : []),
+    ...(holidayNotice?.text ? [holidayNotice.text] : []),
+  ];
+
   return {
-    origin, destination, dayType, season, exact,
+    origin, destination, dayType, season, exact, departureExact, arrivalExact: outbound.mode === "full" && exact,
     verdict,
     headline,
-    route: tpl.route, oneWayMin: tpl.oneWayMin, oneWayRange: tpl.oneWayRange,
+    route, oneWayMin: tpl.oneWayMin, oneWayRange: tpl.oneWayRange,
     transfers: tpl.transfers, arrivalStop: tpl.arrivalStop, walkMin: tpl.walkMin,
-    criticalText: tpl.criticalText, pocoRazonable: poco, travelConfidence: tpl.travelConfidence ?? "estimado",
+    criticalText: tpl.criticalText, pocoRazonable: poco, travelConfidence, scheduleConfidence,
+    estimateReason, departureWindow,
     notices: holidayNotice ? [holidayNotice] : [],
-    recommended: { line: recommended.line, dep: fmt(recommended.dep), arr: fmt(recommended.arr) },
-    returnVerified, noReturn,
+    recommended: { line: recommended.line, dep: fmt(recommended.dep), arr: fmt(recommended.arr), estimated: Boolean(recommended.estimated) },
+    returnVerified, returnPartial, noReturn,
     firstReturn,
     lastReturnText: tpl.lastReturnText ?? "Por verificar en CRTM",
     risk: tpl.criticalGapMin >= 60 ? "alto" : tpl.criticalGapMin >= 35 ? "medio" : "bajo",
-    warnings: [
-      "Sin tiempo real en interurbanos: confirma en crtm.es antes de viajar.",
-      ...(!hasVerifiedDepartures ? ["Sin expedición verificada para este trayecto/día: la hora es orientativa y no hay veredicto firme."] : []),
-      ...(hasVerifiedDepartures && !returnVerified && !noReturn ? ["La vuelta no tiene expedición verificada: la hora de vuelta es orientativa."] : []),
-      ...(noReturn ? ["No hay vuelta verificada tras la cita: revisa la última vuelta y valora otro medio."] : []),
-      ...(weekendUnverified ? ["Horario de fin de semana por verificar: estimación ≈, sin veredicto firme."] : []),
-      ...(poco ? ["Verificado, pero poco razonable: más de ~2 h por trayecto o 3+ transbordos."] : []),
-      ...(holidayNotice?.text ? [holidayNotice.text] : []),
-    ],
+    warnings,
   };
 }
 
@@ -219,12 +360,16 @@ export function rankHealth(data, { origin = "cerceda", healthCase = "traumatolog
   const longLoad = (m) => (m > 120 ? 6 : m > 105 ? 3 : 0) * w.longFactor;
   return data.salud.waits.filter((r) => r.healthCase === healthCase).map((r) => {
     const tpl = travelTemplate(data.transporte, origin, r.hospital);
+    const outbound = resolveOutbound(data.transporte, origin, r.hospital, "laborable", "oct-jun", tpl);
+    const travelConfidence = outbound.mode === "full" ? "verificado"
+      : outbound.mode === "partial" ? "parcial"
+        : tpl.status === "por-verificar" ? "por-verificar" : "estimado";
     const load = tpl.oneWayMin * 2 / 60 * w.perHour + tpl.transfers * w.perTransfer
       + gapLoad(tpl.criticalGapMin) + longLoad(tpl.oneWayMin) + (tpl.uncertaintyDays ?? 0);
     return { hospital: r.hospital, hospitalName: data.salud.hospitals[r.hospital]?.name ?? r.hospital,
       patients: r.patients, meanWaitDays: r.meanWaitDays, oneWayMin: tpl.oneWayMin,
       transfers: tpl.transfers, route: tpl.route, status: tpl.status,
-      travelConfidence: tpl.travelConfidence ?? "estimado",
+      travelConfidence,
       travelLoadDays: Math.round(load * 10) / 10,
       score: Math.round((r.meanWaitDays + load) * 10) / 10 };
   }).sort((a, b) => a.score - b.score);
