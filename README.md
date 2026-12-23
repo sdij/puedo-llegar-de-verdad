@@ -131,6 +131,11 @@ de publicación y operación:
    «Datos …: revisión pendiente» y con qué aviso (GitHub notifica por correo
    a quien siga el repo). Sin esa revisión, un cambio de horarios o de listas
    se detecta y se avisa, pero no se aplica solo.
+7. **Secreto `DATA_UPDATE_TOKEN`:** el workflow de datos necesita un token con
+   permiso de escritura en `Contents` y capacidad de saltar la protección de
+   `main` (el `GITHUB_TOKEN` de Actions no puede saltarla). Está configurado
+   como secreto del repositorio; si se rota o caduca, actualízalo en
+   *Settings → Secrets and variables → Actions*.
 
 ### Costes y límites a comprobar al crear la cuenta
 

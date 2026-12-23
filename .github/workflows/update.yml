@@ -129,6 +129,7 @@ jobs:
           PROMOTED: ${{ steps.result.outputs.promoted }}
           FIRST_CHECK: ${{ steps.result.outputs.first_check }}
           OUTCOME: ${{ steps.result.outputs.outcome }}
+          DATA_UPDATE_TOKEN: ${{ secrets.DATA_UPDATE_TOKEN }}
         run: |
           set -euo pipefail
           echo "deploy=false" >> "$GITHUB_OUTPUT"
@@ -177,9 +178,14 @@ jobs:
           # [skip ci] evita que este commit dispare deploy.yml otra vez; el despliegue
           # lo hace el job deploy de este mismo workflow, una sola vez.
           git commit -m "$msg"
+          if [ -z "${DATA_UPDATE_TOKEN:-}" ]; then
+            echo "Falta el secreto DATA_UPDATE_TOKEN para saltar la protección de main." >&2
+            exit 1
+          fi
+          push_url="https://x-access-token:${DATA_UPDATE_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           pushed=false
           for attempt in 1 2 3; do
-            if git push origin HEAD:main; then pushed=true; break; fi
+            if git push "$push_url" HEAD:main; then pushed=true; break; fi
             sleep $((attempt * 2))
             git pull --rebase origin main || { git rebase --abort 2>/dev/null || true; exit 1; }
           done
