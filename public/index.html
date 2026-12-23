@@ -18,51 +18,59 @@
   <p class="sub">Piloto Sierra Noroeste de Madrid · Transporte, Salud y Cuidados · Sin registro, sin guardar datos</p>
   <div id="freshness" class="banner" role="status">Cargando fechas de los datos…</div>
 </header>
-<nav aria-label="Capas" role="tablist">
-  <button type="button" id="tab-btn-transporte" role="tab" aria-selected="true" aria-controls="tab-transporte" data-tab="transporte" class="tab active">Transporte</button>
-  <button type="button" id="tab-btn-salud" role="tab" aria-selected="false" aria-controls="tab-salud" data-tab="salud" class="tab" tabindex="-1">Salud</button>
-  <button type="button" id="tab-btn-cuidados" role="tab" aria-selected="false" aria-controls="tab-cuidados" data-tab="cuidados" class="tab" tabindex="-1">Cuidados</button>
+<nav aria-label="Capas">
+  <div class="tabs" role="tablist">
+    <button type="button" id="tab-btn-transporte" role="tab" aria-selected="true" aria-controls="tab-transporte" data-tab="transporte" class="tab active">Transporte</button>
+    <button type="button" id="tab-btn-salud" role="tab" aria-selected="false" aria-controls="tab-salud" data-tab="salud" class="tab" tabindex="-1">Salud</button>
+    <button type="button" id="tab-btn-cuidados" role="tab" aria-selected="false" aria-controls="tab-cuidados" data-tab="cuidados" class="tab" tabindex="-1">Cuidados</button>
+  </div>
 </nav>
 <main>
   <section id="tab-transporte" role="tabpanel" aria-labelledby="tab-btn-transporte">
-    <label>Desde <select id="t-origin"></select></label>
-    <label>Destino <select id="t-dest"></select></label>
-    <label>Día <select id="t-day"><option value="laborable">Laborable</option>
+    <label class="field">Desde <select id="t-origin"></select></label>
+    <label class="field">Destino <select id="t-dest"></select></label>
+    <label class="field half">Día <select id="t-day"><option value="laborable">Laborable</option>
       <option value="sabado">Sábado</option><option value="domingo">Domingo / festivo</option></select></label>
-    <label>Temporada (laborables) <select id="t-season"><option value="oct-jun">Octubre-junio</option>
+    <label class="field half">Temporada (laborables) <select id="t-season"><option value="oct-jun">Octubre-junio</option>
       <option value="jul-sep">Julio-septiembre</option><option value="agosto">Agosto</option></select></label>
-    <label>Hora a la que debes estar <input id="t-time" type="time" value="10:00"></label>
-    <label>Duración de la cita (min) <input id="t-dur" type="number" value="60" min="5" max="720" step="5"></label>
-    <label>Margen (min) <input id="t-margin" type="number" value="15" min="0" max="240" step="5"></label>
-    <button id="t-go" class="primary">¿Puedo llegar y volver?</button>
-    <button id="t-clear" type="button" class="clear">Limpiar</button>
+    <label class="field half">Hora a la que debes estar <input id="t-time" type="time" value="10:00"></label>
+    <label class="field half">Duración de la cita (min) <input id="t-dur" type="number" value="60" min="5" max="720" step="5" inputmode="numeric"></label>
+    <label class="field">Margen (min) <input id="t-margin" type="number" value="15" min="0" max="240" step="5" inputmode="numeric"></label>
+    <div class="actions">
+      <button id="t-go" class="primary">¿Puedo llegar y volver?</button>
+      <button id="t-clear" type="button" class="clear">Limpiar</button>
+    </div>
     <div id="t-out" class="out" aria-live="polite"></div>
   </section>
   <section id="tab-salud" role="tabpanel" aria-labelledby="tab-btn-salud" hidden>
-    <label>Desde <select id="s-origin"></select></label>
-    <label>Caso <select id="s-case"></select></label>
-    <label>Preferencia <select id="s-pref"><option value="equilibrio">Equilibrio espera + viaje</option>
+    <label class="field">Desde <select id="s-origin"></select></label>
+    <label class="field">Caso <select id="s-case"></select></label>
+    <label class="field">Preferencia <select id="s-pref"><option value="equilibrio">Equilibrio espera + viaje</option>
       <option value="espera">Priorizar menor espera</option><option value="viaje">Priorizar viaje corto</option></select></label>
-    <button id="s-go" class="primary">Comparar hospitales</button>
-    <button id="s-clear" type="button" class="clear">Limpiar</button>
+    <div class="actions">
+      <button id="s-go" class="primary">Comparar hospitales</button>
+      <button id="s-clear" type="button" class="clear">Limpiar</button>
+    </div>
     <div id="s-out" class="out" aria-live="polite"></div>
     <p class="note">La demora media describe a quienes ya esperaban a fecha de corte; no predice tu fecha.
     La prioridad clínica manda. No introduzcas DNI, tarjeta sanitaria ni diagnóstico.</p>
     <p id="s-legal" class="note"></p>
   </section>
   <section id="tab-cuidados" role="tabpanel" aria-labelledby="tab-btn-cuidados" hidden>
-    <label>Municipio de empadronamiento <select id="c-origin"></select></label>
-    <label>Fase <select id="c-phase"><option value="sin-solicitar">Aún no solicitado</option>
+    <label class="field">Municipio de empadronamiento <select id="c-origin"></select></label>
+    <label class="field half">Fase <select id="c-phase"><option value="sin-solicitar">Aún no solicitado</option>
       <option value="solicitado">Solicitado, esperando</option>
       <option value="valorado">Valorado / con PIA</option></select></label>
-    <label>Grado <select id="c-grade"><option value="desconocido">No lo sé</option>
+    <label class="field half">Grado <select id="c-grade"><option value="desconocido">No lo sé</option>
       <option>I</option><option>II</option><option>III</option><option>III+</option></select></label>
-    <label>Preferencia <select id="c-pref"><option value="no-sabe">Sin preferencia</option>
+    <label class="field">Preferencia <select id="c-pref"><option value="no-sabe">Sin preferencia</option>
       <option value="cerca">Centro con viaje verificado</option>
       <option value="publica">Financiación pública o total</option></select></label>
     <label class="check"><input id="c-alone" type="checkbox" checked> Vive sola</label>
-    <button id="c-go" class="primary">Qué hacer esta semana</button>
-    <button id="c-clear" type="button" class="clear">Limpiar</button>
+    <div class="actions">
+      <button id="c-go" class="primary">Qué hacer esta semana</button>
+      <button id="c-clear" type="button" class="clear">Limpiar</button>
+    </div>
     <div id="c-out" class="out" aria-live="polite"></div>
   </section>
 </main>
