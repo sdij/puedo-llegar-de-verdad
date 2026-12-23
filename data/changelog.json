@@ -83,5 +83,16 @@
     "failures": [],
     "promoted": false,
     "quarantined": false
+  },
+  {
+    "layer": "transporte",
+    "at": "2026-12-23T19:02:58.657Z",
+    "changes": [],
+    "failures": [],
+    "promoted": true,
+    "quarantined": false,
+    "normative": false,
+    "recovered": false,
+    "outcome": "promoted"
   }
 ]

@@ -1,119 +1,120 @@
 {
-  "updatedAt": "2026-12-21T19:12:02.125Z",
+  "updatedAt": "2026-12-23T19:02:58.657Z",
   "sources": {
     "https://datos.comunidad.madrid/dataset/red_de_autobuses_interurbanos_horarios_topologia": {
       "sha256": "0336659ed917693d575dae39630c8dfc7d679ba05478f4c6673b930c9e84bdbe",
       "etag": null,
+      "lastModified": null,
       "size": 26533,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8672H2.pdf": {
       "sha256": "5c7269d5b09f1c48e72185e11662fb9581b2762dabadf1f2900637273959361a",
       "etag": "\"1dc4991255a7131\"",
       "size": 244785,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8672H1.pdf": {
       "sha256": "f667e7c622a5d9aeb31c3c7ea19cc75531da135a66ad9f0bde52767f1fa2ea36",
       "etag": "\"1dc4991242b00b7\"",
       "size": 237751,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8672AH2.pdf": {
       "sha256": "dc85c1bfef5949a1081f682812e5332dc97b339061bd9fe5ca2d963e8bbb06e5",
       "etag": "\"1dc2ee948efcacf\"",
       "size": 222927,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8672AH1.pdf": {
       "sha256": "fdea4a1d4063573dac1449f3a504c08a206da5951b852f0c09fe1895e625bb2f",
       "etag": "\"1dc2ee9485745ee\"",
       "size": 217198,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8720H1.pdf": {
       "sha256": "2ba1b5b2d7b481b855989b07a7a16679828af5d193066648b9347cc53abccb0d",
       "etag": "\"1dc01514079ba0c\"",
       "size": 234508,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8720H2.pdf": {
       "sha256": "8f9880c9cbc301322b62baa8f7dcf85d80d1f9f2e7eb1e7b0e3a3939ef55da26",
       "etag": "\"1dc01516d2d3e68\"",
       "size": 228328,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8724H1.pdf": {
       "sha256": "70f3bfcff9832c4aa68cec7a55abeba9b644d8ca6e55697c7b7e8d1ce8cfe0e8",
       "etag": "\"1dc01515d126216\"",
       "size": 263190,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8724H2.pdf": {
       "sha256": "9f537599e20a1cb256253f4be2af30fdac9eb664ff13a1af7226699d694c4dea",
       "etag": "\"1dc01515552efb1\"",
       "size": 273969,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8653H1.pdf": {
       "sha256": "46e6d604bb1f4aa8d8fe563258429404cbd2e26040395482acfa081af30e0279",
       "etag": "\"1dc3f2e97af403e\"",
       "size": 230718,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8653H2.pdf": {
       "sha256": "143e9a52a2024d787fa18e2f050f3f276ef075aa895ca7c48dac55b4c3077483",
       "etag": "\"1dc3f2ea39b02cf\"",
       "size": 230863,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8655H1.pdf": {
       "sha256": "0a4d8b3cc509a3efcf1a8f10f301c93bb920df56238346c6836cc89bbc8f98fe",
       "etag": "\"1dc4a4dbe4d8e06\"",
       "size": 233478,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8655H2.pdf": {
       "sha256": "095632beffc02434b7a51414ae4d2ac5673e3c394bffe8bdecad808d526b3059",
       "etag": "\"1dc4a4dbe4d8ee5\"",
       "size": 233701,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8660H1.pdf": {
       "sha256": "8471b36954011432e07079f071885bf540b64b3015329dcddb591ec6a32157dd",
       "etag": "\"1dc27d8333b496b\"",
       "size": 215915,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8660H2.pdf": {
       "sha256": "f1c1a3a66aaa3eb4e917b9231abc99357aca2fc6f0dec41ffc80337c1ab7ad8a",
       "etag": "\"1dc27d8274f7bb9\"",
       "size": 211897,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8664H1.pdf": {
       "sha256": "8341ee429f679eb3e26289db3da09395d45e24a93b4554dd40ab4310217e29f1",
       "etag": "\"1dc3f2e9a0cc030\"",
       "size": 253744,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8664H2.pdf": {
       "sha256": "65dc81bbf032118b372a89992e9620a053f854c4c108f4947d485df57b450da0",
       "etag": "\"1dc3f2ea006f1af\"",
       "size": 258479,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8224H1.pdf": {
       "sha256": "3f142f6f8c51f5da12fa921ea698568ba7d8594dfda6d25eabd8429d592646eb",
       "etag": "\"1dd34a555872283\"",
       "size": 259203,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     },
     "https://www.crtm.es/datos_lineas/horarios/8224H2.pdf": {
-      "sha256": "b66ee9839a44c37dbbcf55d5b4b285e033347698cedfaaf5dfd3292bc725a442",
-      "etag": "\"1dd22befc18c125\"",
-      "size": 406309,
-      "checkedAt": "2026-12-21T19:12:02.125Z"
+      "sha256": "190efbf46a49654955418534e2c9067dda5df5b2d9dc97f82506e81386cffb5a",
+      "etag": "\"1dd34a556b002a3\"",
+      "size": 393635,
+      "checkedAt": "2026-12-23T19:02:58.657Z"
     }
   }
 }

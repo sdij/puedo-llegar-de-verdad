@@ -1,7 +1,7 @@
 {
   "meta": {
     "dataDate": "2026-12-21",
-    "checkedOn": "21 de diciembre de 2026",
+    "checkedOn": "23 de diciembre de 2026",
     "source": "CRTM, horarios PDF y GTFS de interurbanos",
     "stale": false
   },
@@ -1328,8 +1328,8 @@
       "id": "8224H2",
       "label": "224 Torrejón de Ardoz → Avenida de América",
       "url": "https://www.crtm.es/datos_lineas/horarios/8224H2.pdf",
-      "sha256": "b66ee9839a44c37dbbcf55d5b4b285e033347698cedfaaf5dfd3292bc725a442",
-      "size": 406309
+      "sha256": "190efbf46a49654955418534e2c9067dda5df5b2d9dc97f82506e81386cffb5a",
+      "size": 393635
     }
   ],
   "schedules": {
