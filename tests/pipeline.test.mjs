@@ -26,6 +26,7 @@ async function makeRoot() {
     delete layer.staleReason;
   }
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+  await writeFile(path.join(dir, "data/state.json"), JSON.stringify({ sources: {} }, null, 2));
   return dir;
 }
 
