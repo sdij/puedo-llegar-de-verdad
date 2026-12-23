@@ -1,0 +1,28 @@
+name: Probe fuentes
+on: workflow_dispatch
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comprobar URLs oficiales
+        run: |
+          set +e
+          getent ahosts www.comunidad.madrid | head -4
+          urls=(
+            "https://www.comunidad.madrid/salud/lista-espera-sanitaria"
+            "https://comunidad.madrid/salud/lista-espera-sanitaria"
+            "https://www.comunidad.madrid/asuntos-sociales/lista-espera-servicios-prestaciones-atencion-dependencia"
+            "https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia"
+            "https://sede.comunidad.madrid/prestacion-social/reconocimiento-dependencia"
+            "https://datos.comunidad.madrid/dataset/5c5d1dbc-502e-487b-a0c8-f0b890ee7ccc/resource/8fba2917-558b-47ae-a089-24e718ca54f3/download/lista-de-espera-quirurgica.json"
+            "https://datos.comunidad.madrid/dataset/5adfb9ef-7444-4347-9498-70f8115007b2/resource/04d8e513-d682-456e-a509-0020333f4f5a/download/lista-de-espera-quirurgica-por-hospitales.json"
+            "https://datos.comunidad.madrid/dataset/e01de9fe-38a4-4786-8ff9-ee1c1dcc66e1/resource/481eb2aa-64a6-4760-aa48-cc88f593fd39/download/solicitudes-y-resoluciones-del-sistema-para-la-autonomia-y-atencion-a-la-dependencia.json"
+            "https://datos.comunidad.madrid/dataset/1b965fe0-63ee-4c47-9725-12875093de2f/resource/49d6e839-1797-4dd0-932f-91770ea2a469/download/beneficiarios-y-prestaciones-del-sistema-para-la-autonomia-y-atencion-a-la-dependencia.json"
+          )
+          for u in "${urls[@]}"; do
+            code=$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 20 -A 'puedo-llegar-beta/1.0 (actualizacion datos abiertos)' "$u")
+            codeb=$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 20 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' -H 'Accept: text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8' -H 'Accept-Language: es-ES,es;q=0.9' "$u")
+            printf '%s  custom=%s browser=%s\n' "$u" "$code" "$codeb"
+          done
+          curl -sS -I --max-time 20 -A 'Mozilla/5.0' "https://www.comunidad.madrid/salud/lista-espera-sanitaria" | head -20
