@@ -208,8 +208,8 @@ if (t) {
     const d = t.defaults;
     if (!isObj(d)) errors.push("transporte.defaults: debe ser objeto");
     else {
-      for (const [key, min, max] of [["moncloaCercedaRideMin", 1, 300], ["defaultWalkMin", 0, 60],
-        ["unverifiedOneWayMin", 1, 600], ["directPreferenceMin", 0, 120], ["laPazArrivalAdjustMin", -60, 60]]) {
+      for (const [key, min, max] of [["defaultWalkMin", 0, 60],
+        ["unverifiedOneWayMin", 1, 600], ["directPreferenceMin", 0, 120]]) {
         if (d[key] !== undefined && !isNum(d[key], min, max)) errors.push(`transporte.defaults.${key}: fuera de rango`);
       }
       if (d.interchangeTemplate !== undefined) {
@@ -217,6 +217,53 @@ if (t) {
         if (!isObj(it) || !isNum(it.oneWayMin, 1, 600) || !Array.isArray(it.oneWayRange) || it.oneWayRange.length !== 2
           || !isNum(it.oneWayRange[0], 0) || !isNum(it.oneWayRange[1], 0) || it.oneWayRange[0] > it.oneWayRange[1]
           || !isNum(it.criticalGapMin, 0, 240)) errors.push("transporte.defaults.interchangeTemplate: estructura inválida");
+      }
+    }
+  }
+  if (t.directHospitalGateways !== undefined) {
+    if (!isObj(t.directHospitalGateways)) errors.push("transporte.directHospitalGateways: debe ser objeto");
+    else for (const [hospital, key] of Object.entries(t.directHospitalGateways)) {
+      if (!isText(key)) errors.push(`transporte.directHospitalGateways.${hospital}: clave de gateway inválida`);
+      if (isObj(s?.hospitals) && !s.hospitals[hospital]) errors.push(`transporte.directHospitalGateways.${hospital}: hospital desconocido`);
+    }
+  }
+  if (!Array.isArray(t.corridors)) errors.push("transporte.corridors: falta");
+  else for (const [i, c] of t.corridors.entries()) {
+    const label = `transporte.corridors[${i}]`;
+    if (!isObj(c) || !isText(c.id) || !isText(c.origin) || !Array.isArray(c.destinations) || !c.destinations.length || !c.destinations.every(isText)) {
+      errors.push(`${label}: estructura inválida`);
+      continue;
+    }
+    if (!t.origins?.[c.origin]) errors.push(`${label}: origen desconocido ${c.origin}`);
+    for (const d of c.destinations) {
+      if (!t.interchanges?.[d] && !t.originLines?.[c.origin]?.[d] && !s?.hospitals?.[d])
+        errors.push(`${label}: destino desconocido ${d}`);
+    }
+    if (c.matrix !== undefined) {
+      if (!isText(c.matrix) || !t.schedules?.matrixLines?.[c.matrix]) errors.push(`${label}.matrix: tabla inexistente`);
+      if (!isText(c.line)) errors.push(`${label}.line: falta`);
+      if (c.arrivalAdjust !== undefined) {
+        if (!isObj(c.arrivalAdjust)) errors.push(`${label}.arrivalAdjust: debe ser objeto`);
+        else for (const [d, v] of Object.entries(c.arrivalAdjust)) {
+          if (!c.destinations.includes(d)) errors.push(`${label}.arrivalAdjust.${d}: destino no cubierto por el corredor`);
+          if (!isNum(v, -60, 60)) errors.push(`${label}.arrivalAdjust.${d}: ajuste fuera de rango`);
+        }
+      }
+    } else {
+      for (const side of ["outbound", "return"]) {
+        const list = c[side];
+        if (list === undefined) continue;
+        if (!Array.isArray(list) || !list.length) { errors.push(`${label}.${side}: debe ser lista no vacía`); continue; }
+        for (const e of list) {
+          if (!isObj(e) || !isText(e.table) || !isText(e.line) || !t.schedules?.[e.table])
+            errors.push(`${label}.${side}: entrada inválida (table/line)`);
+        }
+      }
+      if (!Array.isArray(c.outbound) || !c.outbound.length) errors.push(`${label}.outbound: falta (corredor de listas)`);
+      if (!isNum(c.rideMin, 1, 300)) errors.push(`${label}.rideMin: obligatorio y fuera de rango`);
+      if (c.zeroWalkDestinations !== undefined) {
+        if (!Array.isArray(c.zeroWalkDestinations) || !c.zeroWalkDestinations.every(isText)) errors.push(`${label}.zeroWalkDestinations: lista inválida`);
+        else for (const d of c.zeroWalkDestinations) if (!c.destinations.includes(d)) errors.push(`${label}.zeroWalkDestinations.${d}: destino no cubierto`);
       }
     }
   }

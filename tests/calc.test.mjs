@@ -135,12 +135,32 @@ test("carePlan filtra centros con nearbyTowns de los datos, no con código", () 
   assert.ok(withAll.centers.length > 0);
 });
 
-test("moncloaCercedaRideMin de los datos gobierna los tiempos de trayecto", () => {
+test("el rideMin del corredor gobierna los tiempos de trayecto", () => {
   const mutated = structuredClone(data);
-  mutated.transporte.defaults.moncloaCercedaRideMin += 10;
+  mutated.transporte.corridors.find((c) => c.origin === "cerceda").rideMin += 10;
   const r = planTransport(mutated, { origin: "cerceda", destination: "fjd", arriveBy: "09:00" });
   assert.equal(r.recommended.dep, "7:28");
   assert.equal(r.recommended.arr, "8:43");
+});
+
+test("los corredores viven en los datos: sin corridors no hay expediciones verificadas", () => {
+  const without = structuredClone(data);
+  without.transporte.corridors = [];
+  const r = planTransport(without, { origin: "cerceda", destination: "fjd", arriveBy: "09:00" });
+  assert.equal(r.verdict, "por-verificar");
+  assert.equal(r.exact, false);
+  const m = planTransport(without, { origin: "colmenar-viejo", destination: "la-paz", arriveBy: "10:00" });
+  assert.equal(m.verdict, "por-verificar");
+});
+
+test("directHospitalGateways gobierna la opción directa estimada", () => {
+  const base = planTransport(data, { origin: "guadarrama", destination: "villalba", arriveBy: "12:00" });
+  assert.equal(base.oneWayMin, 17);
+  assert.match(base.route, /680 directa/);
+  const without = structuredClone(data);
+  delete without.transporte.directHospitalGateways.villalba;
+  const mut = planTransport(without, { origin: "guadarrama", destination: "villalba", arriveBy: "12:00" });
+  assert.notEqual(mut.route, base.route);
 });
 
 test("unverifiedOneWayMin de los datos gobierna la estimación sin rutas verificadas", () => {

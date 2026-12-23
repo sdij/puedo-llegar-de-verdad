@@ -264,12 +264,27 @@ $("c-clear").addEventListener("click", () => {
   $("c-out").innerHTML = "";
 });
 
-const boot = Promise.all([load(), Promise.resolve().then(() => applyControlsFromHash())]).then(([, hasHash]) => {
-  if (hasHash) $("t-go").click();
-}).catch(() => {
-  $("freshness").textContent = "No se pudieron cargar los datos. Inténtalo de nuevo.";
-  $("freshness").classList.add("warn");
+// Arranque secuencial: los selects se pueblan en load(), así que el hash
+// compartido solo puede restaurarse después (antes, la carrera dejaba los
+// selects con valores por defecto). Si falla, «Reintentar» reejecuta start().
+function showLoadError() {
   setControlsDisabled(true);
-});
-void boot;
+  $("freshness").innerHTML = `No se pudieron cargar los datos. <button type="button" id="retry-load">Reintentar</button>`;
+  $("freshness").classList.add("warn");
+  $("retry-load").addEventListener("click", () => { $("retry-load").disabled = true; start(); });
+}
+
+async function start() {
+  try {
+    $("freshness").classList.remove("warn");
+    $("freshness").textContent = "Cargando fechas de los datos…";
+    await load();
+    setControlsDisabled(false);
+    if (applyControlsFromHash()) $("t-go").click();
+  } catch {
+    showLoadError();
+  }
+}
+
+void start();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

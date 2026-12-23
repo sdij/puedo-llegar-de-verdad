@@ -29,8 +29,7 @@ function travelTemplate(t, origin, hospital) {
       firstArrivalText: u.firstArrivalText, lastReturnText: u.lastReturnText, forTenText: u.forTenText };
   }
   const g = t.gatewayTravel[origin] ?? {};
-  const directKey = hospital === "villalba" ? "villalba" : hospital === "escorial" ? "escorial"
-    : hospital === "puerta-hierro" ? "puerta" : null;
+  const directKey = t.directHospitalGateways?.[hospital] ?? null;
   const options = [];
   if (directKey && g[directKey]) options.push({ ...g[directKey], gap: 45, uncertainty: 0.5 });
   for (const gw of ["moncloa", "plaza"]) {
@@ -53,38 +52,51 @@ function travelTemplate(t, origin, hospital) {
     lastReturnText: "Por verificar en CRTM", forTenText: "" };
 }
 
+// Corredores con expediciones verificadas: viven en transporte.json > corridors.
+// kind "list": tablas de salidas (outbound/return) con rideMin; kind "matrix":
+// tabla de dobles horas (matrix + line + arrivalAdjust por destino).
+function findCorridor(t, origin, destination) {
+  return (t.corridors ?? []).find((c) => c?.origin === origin
+    && Array.isArray(c.destinations) && c.destinations.includes(destination)) ?? null;
+}
+
+function corridorRideMin(t, corridor) {
+  return corridor.rideMin ?? t.defaults?.moncloaCercedaRideMin ?? 58;
+}
+
+function corridorWalk(t, corridor, destination, tpl) {
+  if (corridor.zeroWalkDestinations?.includes(destination)) return 0;
+  return tpl.walkMin ?? t.defaults?.defaultWalkMin ?? 7;
+}
+
 function knownDepartures(t, origin, destination, dayType, season, tpl) {
-  // Expediciones concretas verificadas en la beta para los corredores clave.
-  const rideMin = t.defaults?.moncloaCercedaRideMin ?? 58;
-  const defaultWalk = t.defaults?.defaultWalkMin ?? 7;
-  if (origin === "cerceda" && (destination === "fjd" || destination === "clinico" || destination === "moncloa")) {
-    const key = dayType === "laborable" ? `laborable:${season}` : dayType;
-    const walk = destination === "moncloa" ? 0 : (tpl.walkMin ?? defaultWalk);
-    const a = (t.schedules.cercedaMoncloa672[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + rideMin + walk }));
-    const b = (t.schedules.cercedaMoncloa672A[key] ?? []).map((dep) => ({ line: "672A", dep, arr: dep + rideMin + walk }));
-    return [...a, ...b].sort((x, y) => x.dep - y.dep);
-  }
-  if (origin === "colmenar-viejo" && (destination === "la-paz" || destination === "plaza-castilla")) {
-    const table = t.schedules.matrixLines["726H2"]?.[dayType === "laborable" ? "laborable" : "finde"] ?? "";
-    const laPazAdjust = t.defaults?.laPazArrivalAdjustMin ?? 6;
+  const corridor = findCorridor(t, origin, destination);
+  if (!corridor) return null;
+  if (corridor.matrix) {
+    const table = t.schedules.matrixLines?.[corridor.matrix]?.[dayType === "laborable" ? "laborable" : "finde"] ?? "";
+    const adjust = corridor.arrivalAdjust?.[destination] ?? t.defaults?.laPazArrivalAdjustMin ?? 0;
     return table.split(";").map((row) => row.split(",")).filter((c) => c[1] && c[1] !== "-" && c[0] !== "-")
-      .map((c) => ({ line: "726", dep: parseTime(c[1]), arr: parseTime(c[0]) - (destination === "la-paz" ? laPazAdjust : 0) }))
+      .map((c) => ({ line: corridor.line, dep: parseTime(c[1]), arr: parseTime(c[0]) - adjust }))
       .sort((x, y) => x.dep - y.dep);
   }
-  return null;
+  if (!corridor.outbound?.length) return null;
+  const key = dayType === "laborable" ? `laborable:${season}` : dayType;
+  const rideMin = corridorRideMin(t, corridor);
+  const walk = corridorWalk(t, corridor, destination, tpl);
+  return corridor.outbound
+    .flatMap(({ table, line }) => (t.schedules[table]?.[key] ?? []).map((dep) => ({ line, dep, arr: dep + rideMin + walk })))
+    .sort((x, y) => x.dep - y.dep);
 }
 
 function knownReturnDepartures(t, origin, destination, dayType, season, tpl) {
-  const rideMin = t.defaults?.moncloaCercedaRideMin ?? 58;
-  const defaultWalk = t.defaults?.defaultWalkMin ?? 7;
-  if (origin === "cerceda" && (destination === "fjd" || destination === "clinico" || destination === "moncloa")) {
-    const key = dayType === "laborable" ? `laborable:${season}` : dayType;
-    const walk = destination === "moncloa" ? 0 : (tpl.walkMin ?? defaultWalk);
-    const a = (t.schedules.moncloaCerceda672?.[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + rideMin, readyMin: walk }));
-    const b = (t.schedules.moncloaCerceda672A?.[key] ?? []).map((dep) => ({ line: "672A", dep, arr: dep + rideMin, readyMin: walk }));
-    return [...a, ...b].sort((x, y) => x.dep - y.dep);
-  }
-  return null;
+  const corridor = findCorridor(t, origin, destination);
+  if (!corridor?.return?.length) return null;
+  const key = dayType === "laborable" ? `laborable:${season}` : dayType;
+  const rideMin = corridorRideMin(t, corridor);
+  const walk = corridorWalk(t, corridor, destination, tpl);
+  return corridor.return
+    .flatMap(({ table, line }) => (t.schedules[table]?.[key] ?? []).map((dep) => ({ line, dep, arr: dep + rideMin, readyMin: walk })))
+    .sort((x, y) => x.dep - y.dep);
 }
 
 const SEASONS = ["oct-jun", "jul-sep", "agosto"];

@@ -15,17 +15,71 @@
     }
   },
   "defaults": {
-    "moncloaCercedaRideMin": 58,
     "defaultWalkMin": 7,
     "unverifiedOneWayMin": 150,
     "directPreferenceMin": 10,
-    "laPazArrivalAdjustMin": 6,
     "interchangeTemplate": {
       "oneWayMin": 60,
-      "oneWayRange": [50, 75],
+      "oneWayRange": [
+        50,
+        75
+      ],
       "criticalGapMin": 45
     }
   },
+  "directHospitalGateways": {
+    "villalba": "villalba",
+    "escorial": "escorial",
+    "puerta-hierro": "puerta"
+  },
+  "corridors": [
+    {
+      "id": "cerceda-moncloa-672",
+      "origin": "cerceda",
+      "destinations": [
+        "fjd",
+        "clinico",
+        "moncloa"
+      ],
+      "rideMin": 58,
+      "zeroWalkDestinations": [
+        "moncloa"
+      ],
+      "outbound": [
+        {
+          "table": "cercedaMoncloa672",
+          "line": "672"
+        },
+        {
+          "table": "cercedaMoncloa672A",
+          "line": "672A"
+        }
+      ],
+      "return": [
+        {
+          "table": "moncloaCerceda672",
+          "line": "672"
+        },
+        {
+          "table": "moncloaCerceda672A",
+          "line": "672A"
+        }
+      ]
+    },
+    {
+      "id": "colmenar-lapaz-726",
+      "origin": "colmenar-viejo",
+      "destinations": [
+        "la-paz",
+        "plaza-castilla"
+      ],
+      "matrix": "726H2",
+      "line": "726",
+      "arrivalAdjust": {
+        "la-paz": 6
+      }
+    }
+  ],
   "origins": {
     "cerceda": {
       "name": "Cerceda",
