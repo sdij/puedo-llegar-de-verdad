@@ -103,6 +103,19 @@ por la validación. En Cuidados no están entre las rutas promocionables, así
 que un candidato que los toque va a cuarentena; en Transporte toda promoción
 ya exige revisión humana.
 
+## Actualización a demanda de todas las capas
+
+`node scripts/update.mjs todas` (o `npm run update:all`) y la opción `todas`
+del workflow manual ejecutan las comprobaciones en orden fijo `transporte →
+salud → cuidados`. Cada capa conserva su política de promoción y cuarentena;
+un fallo de fuente o una cuarentena no impide comprobar las capas siguientes.
+Cada capa deja su informe en `update-reports/<capa>.json` y su issue
+independiente. Si varias capas promueven en la misma ejecución, comparten un
+único commit/push y un único despliegue. Para aportar candidatos se usa
+`--candidate-root` (local) o `candidate_dir` (Actions) con una carpeta raíz
+que puede contener subcarpetas opcionales `transporte/`, `salud/` y
+`cuidados/`; cada una debe incluir un snapshot candidato completo.
+
 ## Atribución
 
 Citar siempre organismo, fecha de corte y enlace a la fuente (la UI lo muestra

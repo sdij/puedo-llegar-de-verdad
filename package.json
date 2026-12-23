@@ -20,6 +20,7 @@
     "update:transporte": "node scripts/update.mjs transporte",
     "update:salud": "node scripts/update.mjs salud",
     "update:cuidados": "node scripts/update.mjs cuidados",
+    "update:all": "node scripts/update.mjs todas",
     "build": "node scripts/build.mjs",
     "preview": "node server.mjs",
     "coverage": "node scripts/coverage.mjs",

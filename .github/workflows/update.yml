@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       layer:
-        description: Capa a comprobar
+        description: Capa a comprobar (todas = las tres en orden)
         type: choice
-        options: [transporte, salud, cuidados]
+        options: [transporte, salud, cuidados, todas]
         default: transporte
       candidate_dir:
-        description: "Opcional: carpeta del repo con JSON candidato ya extraído (p. ej. candidatos/transporte)"
+        description: "Opcional: carpeta con JSON candidato (con 'todas', raíz con subcarpetas transporte/, salud/ y cuidados/)"
         type: string
         required: false
         default: ""
@@ -55,47 +55,80 @@ jobs:
           CANDIDATE_DIR: ${{ inputs.candidate_dir }}
         run: |
           set +e
-          rm -f update-report.json update.log
-          if [ -n "$CANDIDATE_DIR" ]; then
-            node scripts/update.mjs "$LAYER" --candidate "$CANDIDATE_DIR" --report update-report.json 2>&1 | tee update.log
+          rm -rf update-reports update.log
+          mkdir -p update-reports
+          if [ "$LAYER" = "todas" ]; then
+            if [ -n "$CANDIDATE_DIR" ]; then
+              node scripts/update.mjs todas --candidate-root "$CANDIDATE_DIR" --report-dir update-reports 2>&1 | tee update.log
+            else
+              node scripts/update.mjs todas --report-dir update-reports 2>&1 | tee update.log
+            fi
           else
-            node scripts/update.mjs "$LAYER" --report update-report.json 2>&1 | tee update.log
+            if [ -n "$CANDIDATE_DIR" ]; then
+              node scripts/update.mjs "$LAYER" --candidate "$CANDIDATE_DIR" --report-dir update-reports 2>&1 | tee update.log
+            else
+              node scripts/update.mjs "$LAYER" --report-dir update-reports 2>&1 | tee update.log
+            fi
           fi
           echo "exit_code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
-          if [ ! -s update-report.json ]; then
-            printf '{"layer":"%s","at":"%s","outcome":"error","promoted":false,"quarantined":true,"changes":[],"failures":[{"url":"","source":"actualizacion","error":"El script falló antes de generar el informe"}],"reason":"El script de actualización falló antes de generar el informe; revisa update.log."}\n' "$LAYER" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > update-report.json
+          ensure_report() {
+            layer_name="$1"
+            report="update-reports/${layer_name}.json"
+            if [ ! -s "$report" ]; then
+              printf '{"layer":"%s","at":"%s","outcome":"error","promoted":false,"quarantined":true,"changes":[],"failures":[{"url":"","source":"actualizacion","error":"El script falló antes de generar el informe"}],"reason":"El script de actualización falló antes de generar el informe; revisa update.log."}\n' "$layer_name" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$report"
+            fi
+          }
+          if [ "$LAYER" = "todas" ]; then
+            for l in transporte salud cuidados; do ensure_report "$l"; done
+          else
+            ensure_report "$LAYER"
           fi
           exit 0
       - name: Leer resultado
         id: result
         run: |
-          outcome=$(jq -r '.outcome // "unknown"' update-report.json 2>/dev/null || echo unknown)
-          promoted=$(jq -r '.promoted // false' update-report.json 2>/dev/null || echo false)
-          quarantined=$(jq -r '.quarantined // false' update-report.json 2>/dev/null || echo false)
-          failures=$(jq -r '(.failures // []) | length' update-report.json 2>/dev/null || echo 1)
-          echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          shopt -s nullglob
+          reports=(update-reports/*.json)
+          if [ "${#reports[@]}" -eq 0 ]; then
+            echo "No hay informes de actualización" >&2
+            exit 1
+          fi
+          promoted=$(jq -s 'any(.[]; .promoted == true)' "${reports[@]}")
+          quarantined=$(jq -s 'any(.[]; .quarantined == true)' "${reports[@]}")
+          failures=$(jq -s '(map((.failures // []) | length) | add) // 0' "${reports[@]}")
+          first_check=$(jq -s 'any(.[]; .outcome == "first-check")' "${reports[@]}")
+          outcome=$(jq -r -s 'map(.outcome // "unknown") | unique | join("+")' "${reports[@]}")
+          layers=$(jq -r -s 'map(.layer // "?") | join(", ")' "${reports[@]}")
           echo "promoted=$promoted" >> "$GITHUB_OUTPUT"
           echo "quarantined=$quarantined" >> "$GITHUB_OUTPUT"
           echo "failures=$failures" >> "$GITHUB_OUTPUT"
-          { echo "### Actualización ${{ steps.layer.outputs.layer }}"; echo "- Resultado: \`$outcome\`"; echo "- Promovido: $promoted · Cuarentena: $quarantined · Fallos de fuente: $failures"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "first_check=$first_check" >> "$GITHUB_OUTPUT"
+          echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+          echo "layers=$layers" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Actualización ${{ steps.layer.outputs.layer }}"
+            jq -r -s 'map("- \(.layer): `\(.outcome // "unknown")` · promovido=\(.promoted // false) · cuarentena=\(.quarantined // false) · fallos=\((.failures // []) | length)") | .[]' "${reports[@]}"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Guardar informe como artefacto
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: informe-${{ steps.layer.outputs.layer }}-${{ github.run_id }}
           path: |
-            update-report.json
+            update-reports/
             update.log
             data/quarantine/
           if-no-files-found: ignore
           retention-days: 90
       - name: Persistir datos o metadatos de estado
         id: persist
-        if: steps.result.outputs.outcome != ''
+        if: steps.result.outputs.layers != ''
         env:
           LAYER: ${{ steps.layer.outputs.layer }}
-          OUTCOME: ${{ steps.result.outputs.outcome }}
           PROMOTED: ${{ steps.result.outputs.promoted }}
+          FIRST_CHECK: ${{ steps.result.outputs.first_check }}
+          OUTCOME: ${{ steps.result.outputs.outcome }}
         run: |
           set -euo pipefail
           echo "deploy=false" >> "$GITHUB_OUTPUT"
@@ -109,7 +142,7 @@ jobs:
             # El changelog solo se versiona en promociones. En cuarentena el
             # detalle queda en el artefacto y en la issue; no commiteamos estado.
             git checkout -- data/changelog.json 2>/dev/null || true
-            if [ "$OUTCOME" != "first-check" ]; then
+            if [ "$FIRST_CHECK" != "true" ]; then
               git checkout -- data/state.json 2>/dev/null || true
             fi
           fi
@@ -124,7 +157,7 @@ jobs:
               git add data/current/manifest.json
               deploy=true
             fi
-            if [ "$OUTCOME" = "first-check" ]; then
+            if [ "$FIRST_CHECK" = "true" ]; then
               git add data/state.json
             fi
           fi
@@ -136,7 +169,8 @@ jobs:
           fi
 
           if [ "$PROMOTED" = "true" ]; then
-            msg="Datos: actualización validada de $LAYER [skip ci]"
+            promoted_layers=$(jq -r -s 'map(select(.promoted == true) | .layer) | join(", ")' update-reports/*.json)
+            msg="Datos: actualización validada de ${promoted_layers} [skip ci]"
           else
             msg="Datos: actualizar estado de $LAYER [$OUTCOME] [skip ci]"
           fi
@@ -158,29 +192,48 @@ jobs:
         if: steps.result.outputs.quarantined == 'true' || (steps.result.outputs.failures != '0' && steps.result.outputs.promoted != 'true')
         env:
           GH_TOKEN: ${{ github.token }}
-          LAYER: ${{ steps.layer.outputs.layer }}
-          OUTCOME: ${{ steps.result.outputs.outcome }}
         run: |
-          title="Datos $LAYER: revisión pendiente"
-          reason=$(jq -r '.reason // "Sin detalle"' update-report.json)
-          body=$(printf 'La comprobación automática de **%s** no ha promovido datos.\n\n- Resultado: `%s`\n- Motivo: %s\n- Ejecución: %s\n\nLa web mantiene la última versión verificada y muestra el aviso de actualización pendiente. Revisa el artefacto `informe-%s-%s` (update-report.json) y, si procede, prepara un JSON candidato y relanza este workflow con `candidate_dir`. Los cambios normativos de Cuidados requieren revisión humana antes de aplicarse.\n' "$LAYER" "$OUTCOME" "$reason" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$LAYER" "$GITHUB_RUN_ID")
-          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            gh issue edit "$existing" --body "$body"
-          else
-            gh issue create --title "$title" --body "$body"
-          fi
+          set -euo pipefail
+          shopt -s nullglob
+          for report in update-reports/*.json; do
+            layer=$(jq -r '.layer // ""' "$report")
+            [ -n "$layer" ] || layer=$(basename "$report" .json)
+            outcome=$(jq -r '.outcome // "unknown"' "$report")
+            promoted=$(jq -r '.promoted // false' "$report")
+            quarantined=$(jq -r '.quarantined // false' "$report")
+            failures=$(jq -r '(.failures // []) | length' "$report")
+            if [ "$quarantined" = "true" ] || { [ "$failures" != "0" ] && [ "$promoted" != "true" ]; }; then
+              title="Datos $layer: revisión pendiente"
+              reason=$(jq -r '.reason // "Sin detalle"' "$report")
+              body=$(printf 'La comprobación automática de **%s** no ha promovido datos.\n\n- Resultado: `%s`\n- Motivo: %s\n- Ejecución: %s\n\nLa web mantiene la última versión verificada y muestra el aviso de actualización pendiente. Revisa el artefacto `informe-%s-%s` (update-reports) y, si procede, prepara un JSON candidato y relanza este workflow con `candidate_dir`. Los cambios normativos de Cuidados requieren revisión humana antes de aplicarse.\n' "$layer" "$outcome" "$reason" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "${{ steps.layer.outputs.layer }}" "$GITHUB_RUN_ID")
+              existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+              if [ -n "$existing" ]; then
+                gh issue edit "$existing" --body "$body"
+              else
+                gh issue create --title "$title" --body "$body"
+              fi
+            fi
+          done
       - name: Cerrar issue de revisión si la capa se recupera
-        if: steps.result.outputs.quarantined != 'true' && steps.result.outputs.failures == '0'
+        if: steps.result.outputs.layers != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          LAYER: ${{ steps.layer.outputs.layer }}
         run: |
-          title="Datos $LAYER: revisión pendiente"
-          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            gh issue close "$existing" --comment "La comprobación automática de $LAYER vuelve a estar correcta y la capa ya no está en cuarentena."
-          fi
+          set -euo pipefail
+          shopt -s nullglob
+          for report in update-reports/*.json; do
+            layer=$(jq -r '.layer // ""' "$report")
+            [ -n "$layer" ] || layer=$(basename "$report" .json)
+            quarantined=$(jq -r '.quarantined // false' "$report")
+            failures=$(jq -r '(.failures // []) | length' "$report")
+            if [ "$quarantined" != "true" ] && [ "$failures" = "0" ]; then
+              title="Datos $layer: revisión pendiente"
+              existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+              if [ -n "$existing" ]; then
+                gh issue close "$existing" --comment "La comprobación automática de $layer vuelve a estar correcta y la capa ya no está en cuarentena."
+              fi
+            fi
+          done
   deploy:
     needs: update
     if: needs.update.outputs.deploy == 'true'

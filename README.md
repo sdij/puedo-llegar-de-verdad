@@ -53,7 +53,7 @@ workflow de despliegue.
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
 | `.github/workflows/deploy.yml` | Push a `main`, manual o llamado por el de actualización | `npm test` + `npm run build` + despliegue a Pages (permisos mínimos: `contents: read` para construir; `pages: write` + `id-token: write` solo en el job de despliegue) |
-| `.github/workflows/update.yml` | Transporte diario 05:15 UTC · Salud lunes 05:30 UTC · Cuidados día 2 05:45 UTC · manual | Comprueba la fuente oficial con `scripts/update.mjs`, usa peticiones condicionales y extracción semántica de HTML, sube informe como artefacto y decide según el resultado |
+| `.github/workflows/update.yml` | Transporte diario 05:15 UTC · Salud lunes 05:30 UTC · Cuidados día 2 05:45 UTC · manual (`transporte`, `salud`, `cuidados` o `todas`) | Comprueba la fuente oficial con `scripts/update.mjs`, usa peticiones condicionales y extracción semántica de HTML, guarda un informe por capa como artefacto y decide cuarentena/issue por capa. Con `todas` ejecuta las tres capas en orden y hace un único commit y despliegue |
 | `.github/workflows/ci.yml` | Pull request a `main` o manual | `npm run validate` + `npm run coverage` + `npm test` + `npm run build` antes de integrar cambios |
 
 Resultados posibles de una comprobación:
@@ -82,6 +82,13 @@ Resultados posibles de una comprobación:
   cuarentena, aunque el candidato solo modifique listas.
 - **Primera comprobación (`first-check`):** guarda el baseline de hashes en
   `data/state.json` sin modificar los datos publicados.
+
+La opción manual `todas` (y `npm run update:all`) ejecuta `transporte → salud →
+cuidados` en orden fijo dentro de un mismo job. Cada capa tiene su propio
+informe en `update-reports/<capa>.json`, su cuarentena y su issue; un fallo o
+cuarentena en una capa no impide comprobar las siguientes. Si alguna capa
+promueve, todas las promociones válidas comparten un único commit/push y un
+único despliegue.
 
 ### Qué se actualiza solo y qué sigue semiautomático
 
@@ -145,6 +152,7 @@ npm run validate    # esquema, rangos y cobertura de data/current
 npm run coverage    # informe de cobertura y horarios verificados/parciales/estimados
 npm run extract:transporte -- --id 8653H1 --pdf-dir /tmp/crtm --out /tmp/candidato.json
 npm run update:transporte   # o update:salud / update:cuidados
+npm run update:all          # las tres capas en orden (transporte → salud → cuidados)
 npm start           # solo vista previa local con Node; producción es estática
 ```
 
@@ -160,6 +168,8 @@ municipio cercano, centros privados sin concierto mostrados todos y ordenados
 por zona, cuantías y horas); pipeline con `fetch` simulado en
 directorios temporales (first-check, no-change, cuarentena, stale, dry-run,
 promoción de listas, bloqueo normativo y manifest candidato no confiable);
+`runUpdateAll` con todas las capas, informes por capa, promoción y cuarentena
+en la misma ejecución, aislamiento de fallos y dry-run;
 enlaces compartibles restaurados sin romper el arranque (selects, hora y
 números validados); versión de datos secuencial cuando hay dos promociones
 el mismo día; recuperación de `data/current` desde `current.old` si una
@@ -184,6 +194,14 @@ Para promover un candidato extraído a mano en local:
 (valida esquema/rangos, aplica la política de la capa y guarda copia previa).
 Usa `--dry-run` para comprobar sin escribir nada. En GitHub, lo mismo con el
 workflow manual «Actualizar datos abiertos» y el campo `candidate_dir`.
+
+Para comprobar las tres capas en local y guardar un informe por capa:
+`node scripts/update.mjs todas --report-dir informes` (con `--candidate-root
+candidatos`, la carpeta raíz puede tener subcarpetas opcionales `transporte/`,
+`salud/` y `cuidados/`). En GitHub se usa el workflow manual «Actualizar datos
+abiertos» con la capa `todas` y `candidate_dir` como esa carpeta raíz. Con
+`todas`, `--candidate` y `--report` no se usan; el informe por capa se escribe
+con `--report-dir`.
 
 ## Rollback
 
