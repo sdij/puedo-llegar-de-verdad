@@ -1,5 +1,7 @@
 // Utilidades para preparar un candidato de horarios a partir de un PDF CRTM.
 // No modifica data/current: extrae evidencia y deja la revisión en manos de una persona.
+export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+export const DOWNLOAD_TIMEOUT_MS = 30000;
 const reClock = /\b([01]?\d|2[0-4]):([0-5]\d)[a-z]?\b/g;
 const reHourHeader = /\b([01]?\d|2[0-4]):(?!\d)/g;
 const reMinuteToken = /\b([0-5]\d)[a-z]?\b/g;
@@ -8,6 +10,40 @@ const fmt = (total) => {
   const m = ((total % 1440) + 1440) % 1440;
   return `${Math.floor(m / 60)}:${pad(m % 60)}`;
 };
+
+export function flattenGrid(grid) {
+  const clocks = (grid?.rows ?? []).flatMap((row) => (row.cells ?? []).map((cell) => cell.clock));
+  const minutes = (clock) => {
+    const match = /^(\d{1,2}):(\d{2})/.exec(String(clock));
+    return match ? Number(match[1]) * 60 + Number(match[2]) : Number.POSITIVE_INFINITY;
+  };
+  return [...new Set(clocks)].sort((a, b) => minutes(a) - minutes(b));
+}
+
+export async function fetchPdf(url, { fetchImpl = fetch, timeoutMs = DOWNLOAD_TIMEOUT_MS, maxBytes = MAX_PDF_BYTES } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const declared = Number(res.headers?.get?.("content-length") ?? 0);
+    if (Number.isFinite(declared) && declared > maxBytes)
+      throw new Error(`PDF demasiado grande (${declared} bytes; límite ${maxBytes})`);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (bytes.length > maxBytes)
+      throw new Error(`PDF demasiado grande (${bytes.length} bytes; límite ${maxBytes})`);
+    return bytes;
+  } catch (e) {
+    if (e?.name === "AbortError") throw new Error(`Tiempo de descarga agotado (${timeoutMs} ms)`);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function strictFailures(candidates) {
+  return (candidates ?? []).filter((c) => c.hashOk === false || c.sizeOk === false).map((c) => c.id);
+}
 
 export function extractClockTimes(text) {
   const set = new Set();
@@ -93,6 +129,7 @@ export function candidateFromLayout(source, layoutText, pdf = {}) {
     warnings,
     summary: { clocks: clocks.length, hourGrids: grids.length, frequencyRules: frequencyRules.length },
     clocks, frequencyRules, hourGrids: grids,
+    normalizedGrids: grids.map((grid) => ({ line: grid.line, clocks: flattenGrid(grid) })),
     scheduleText,
   };
 }

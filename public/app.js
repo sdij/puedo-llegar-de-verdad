@@ -1,5 +1,5 @@
 import { planTransport, rankHealth, carePlan } from "./src/calc.mjs";
-import { SHARE_FIELDS, DEFAULT_TRANSPORT_CONTROLS, buildShareParams, applyShareParams } from "./src/share.mjs";
+import { SHARE_FIELDS, DEFAULT_TRANSPORT_CONTROLS, buildShareParams, applyShareParams, buildShareText, VERDICT_LABELS, CONFIDENCE_LABELS, shareWindowLabel } from "./src/share.mjs";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (value) => {
@@ -21,7 +21,12 @@ const noticeBlock = (notice) => notice ? `${esc(notice.text)} <span class="note"
 const confidenceNote = (r) => r.travelConfidence === "verificado" ? ""
   : r.travelConfidence === "parcial" ? "; viaje parcial: salida verificada, llegada estimada"
     : `; ${r.travelConfidence === "estimado" ? "viaje estimado, sin horario verificado" : "viaje por verificar"}`;
-let data;
+const LAYERS = ["manifest", "transporte", "salud", "cuidados"];
+const LAYER_LABELS = { manifest: "Manifiesto", transporte: "Transporte", salud: "Salud", cuidados: "Cuidados" };
+const TAB_REQUIREMENTS = { transporte: ["transporte", "salud"], salud: ["transporte", "salud"], cuidados: ["transporte", "cuidados"] };
+const TAB_OUT = { transporte: "t-out", salud: "s-out", cuidados: "c-out" };
+let data = {};
+let layerErrors = {};
 
 const VERDICT_CLASS = {
   "llegas-y-vuelves": "verdict-ok",
@@ -32,17 +37,8 @@ const VERDICT_CLASS = {
   "no-llegas": "verdict-bad",
 };
 const verdictLabel = (v, labels) => esc(labels[v] ?? v);
-const VERDICT_LABELS = { "llegas-y-vuelves": "Llegas y vuelves", "ida-verificada": "Llegas; vuelta por verificar",
-  "ida-parcial": "Salida verificada; llegada estimada",
-  "sin-vuelta": "Llegas; sin vuelta verificada", "no-llegas": "No llegas con el margen pedido", "por-verificar": "Por verificar" };
-const CONFIDENCE_LABELS = { verificado: "horario verificado", parcial: "parcial: salida verificada y llegada estimada",
-  estimado: "estimación orientativa", "por-verificar": "por verificar" };
 const REASON_LABELS = { "sin-corredor": "no hay corredor con horarios verificados para este trayecto",
   "sin-servicio-dia": "no hay expediciones verificadas para ese día y temporada" };
-const windowLabel = (w) => {
-  const prefix = w.dayOffset === -1 ? "día anterior " : w.dayOffset === 1 ? "día siguiente " : "";
-  return `${prefix}${w.from}–${w.to}`;
-};
 
 // --- Enlace compartible (parámetros en el hash, nunca en el servidor) ---
 function clearHash() {
@@ -75,18 +71,7 @@ async function copyToClipboard(text) {
   }
 }
 
-function shareText(r) {
-  return [
-    r.headline,
-    `Resultado: ${VERDICT_LABELS[r.verdict] ?? r.verdict}`,
-    `Fiabilidad: ${CONFIDENCE_LABELS[r.scheduleConfidence] ?? r.scheduleConfidence}${r.departureWindow ? ` · salida orientativa ${windowLabel(r.departureWindow)}` : ""}`,
-    `Ruta: ${r.route} · ≈${r.oneWayMin} min por trayecto (${r.oneWayRange[0]}-${r.oneWayRange[1]}), ${r.transfers} transbordo(s).`,
-    `Debo estar a las ${$("t-time").value} (cita de ${$("t-dur").value} min, margen ${$("t-margin").value} min).`,
-    `Verificado con ¿Puedo llegar de verdad? ${location.origin}${location.pathname}`,
-  ].join("\n");
-}
-
-function bindShareButtons(r) {
+function bindShareButtons(r, inputs) {
   const linkBtn = $("share-link");
   const textBtn = $("share-text");
   if (!linkBtn || !textBtn) return;
@@ -95,17 +80,22 @@ function bindShareButtons(r) {
     linkBtn.textContent = ok ? "Enlace copiado" : "No se pudo copiar";
   });
   textBtn.addEventListener("click", async () => {
-    const ok = await copyToClipboard(shareText(r));
+    const ok = await copyToClipboard(buildShareText(r, inputs, `${location.origin}${location.pathname}`));
     textBtn.textContent = ok ? "Texto copiado" : "No se pudo copiar";
   });
 }
 
-function setControlsDisabled(disabled) {
-  document.querySelectorAll("button, select, input").forEach((el) => { el.disabled = disabled; });
+function missingLayers(names) {
+  return names.filter((name) => !data?.[name]);
 }
 
-function requireData() {
-  if (!data) throw new Error("Los datos aún no están disponibles. Inténtalo de nuevo en unos segundos.");
+function layerErrorDetail(name) {
+  return `${name}.json${layerErrors[name] ? ` (${layerErrors[name]})` : ""}`;
+}
+
+function requireData(...names) {
+  const missing = missingLayers(names);
+  if (missing.length) throw new Error(`No se pudieron cargar los datos necesarios: ${missing.map(layerErrorDetail).join(", ")}.`);
   return data;
 }
 
@@ -118,35 +108,92 @@ function numberInput(id, label, min, max) {
   return value;
 }
 
-async function load() {
-  const [manifest, transporte, salud, cuidados] = await Promise.all(
-    ["manifest", "transporte", "salud", "cuidados"].map(async (n) => {
-      const r = await fetch(`data/current/${n}.json`, { cache: "no-cache" });
-      if (!r.ok) throw new Error(`${n}.json: HTTP ${r.status}`);
-      return r.json().catch(() => { throw new Error(`${n}.json: JSON inválido`); });
-    }));
-  data = { manifest, transporte, salud, cuidados };
-  const L = manifest.layers;
-  const stale = Object.entries(L).filter(([, v]) => v.stale);
+async function fetchLayer(name) {
+  try {
+    const r = await fetch(`data/current/${name}.json`, { cache: "no-cache" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const parsed = await r.json().catch(() => { throw new Error("JSON inválido"); });
+    return { name, ok: true, data: parsed };
+  } catch (e) {
+    return { name, ok: false, error: e?.message ?? "error de red" };
+  }
+}
+
+function populateUi() {
+  const transporte = data.transporte;
+  const salud = data.salud;
+  const originOptions = transporte
+    ? Object.entries(transporte.origins ?? {}).map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("")
+    : "";
+  for (const id of ["t-origin", "s-origin", "c-origin"]) $(id).innerHTML = originOptions;
+  const hospitals = salud
+    ? Object.entries(salud.hospitals ?? {}).map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("")
+    : "";
+  const inter = transporte
+    ? Object.entries(transporte.interchanges ?? {})
+      .filter(([k]) => !["hospital", "escorial"].includes(k))
+      .map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("")
+    : "";
+  $("t-dest").innerHTML = (hospitals ? `<optgroup label="Hospitales">${hospitals}</optgroup>` : "")
+    + (inter ? `<optgroup label="Intercambiadores y estaciones">${inter}</optgroup>` : "");
+  if ([...$("t-dest").options].some((o) => o.value === "fjd")) $("t-dest").value = "fjd";
+  $("s-case").innerHTML = salud
+    ? Object.entries(salud.cases ?? {}).map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("")
+    : "";
+  $("s-legal").innerHTML = salud ? noticeBlock(salud.notices?.guarantee180) : "";
+  const L = data.manifest?.layers;
+  $("sources").textContent = L
+    ? `Fuentes: ${L.transporte?.source ?? "?"}; ${L.salud?.source ?? "?"}; ${L.cuidados?.source ?? "?"}. Versión de datos ${data.manifest.version}.`
+    : "Fuentes no disponibles hasta cargar el manifiesto.";
+}
+
+function renderFreshness() {
+  const L = data.manifest?.layers;
+  const stale = L ? Object.entries(L).filter(([, v]) => v?.stale) : [];
   const staleText = stale.map(([k, v]) => `${k}${v.staleReason ? ` (${v.staleReason})` : ""}`).join("; ");
-  $("freshness").innerHTML =
-    `Datos: Transporte ${esc(L.transporte.checkedOn)} · Salud corte ${esc(L.salud.cut)} · Cuidados ${esc(L.cuidados.cut)}` +
-    (stale.length ? `<br><strong>Actualización pendiente:</strong> ${esc(staleText)}. Se muestra la última versión verificada.` : "");
-  $("freshness").classList.toggle("warn", stale.length > 0);
-  $("sources").textContent = `Fuentes: ${L.transporte.source}; ${L.salud.source}; ${L.cuidados.source}. Versión de datos ${manifest.version}.`;
-  const origins = Object.entries(transporte.origins);
-  for (const id of ["t-origin", "s-origin", "c-origin"])
-    $(id).innerHTML = origins.map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("");
-  const hospitals = Object.entries(salud.hospitals)
-    .map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("");
-  const inter = Object.entries(transporte.interchanges)
-    .filter(([k]) => !["hospital", "escorial"].includes(k))
-    .map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("");
-  $("t-dest").innerHTML = `<optgroup label="Hospitales">${hospitals}</optgroup><optgroup label="Intercambiadores y estaciones">${inter}</optgroup>`;
-  $("t-dest").value = "fjd";
-  $("s-case").innerHTML = Object.entries(salud.cases)
-    .map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join("");
-  $("s-legal").innerHTML = noticeBlock(salud.notices?.guarantee180);
+  let html = L
+    ? `Datos: Transporte ${esc(L.transporte?.checkedOn ?? "sin fecha")} · Salud corte ${esc(L.salud?.cut ?? "sin fecha")} · Cuidados ${esc(L.cuidados?.cut ?? "sin fecha")}`
+    : "Manifiesto de datos no disponible.";
+  if (stale.length) html += `<br><strong>Actualización pendiente:</strong> ${esc(staleText)}. Se muestra la última versión verificada.`;
+  const failed = Object.entries(layerErrors);
+  if (failed.length) {
+    html += `<br><strong>No se pudieron cargar:</strong> ${failed.map(([n, e]) => `${esc(LAYER_LABELS[n] ?? n)} (${esc(e)})`).join("; ")}. Las capas disponibles siguen funcionando. <button type="button" id="retry-load">Reintentar</button>`;
+  }
+  $("freshness").innerHTML = html;
+  $("freshness").classList.toggle("warn", stale.length > 0 || failed.length > 0);
+  const retry = $("retry-load");
+  if (retry) retry.addEventListener("click", () => { retry.disabled = true; start(); });
+}
+
+function applyLayerAvailability() {
+  for (const [tab, required] of Object.entries(TAB_REQUIREMENTS)) {
+    const missing = missingLayers(required);
+    const section = $(`tab-${tab}`);
+    section.querySelectorAll("button, select, input").forEach((el) => { el.disabled = missing.length > 0; });
+    const out = $(TAB_OUT[tab]);
+    if (missing.length) {
+      out.dataset.blocked = "1";
+      out.className = "out";
+      out.innerHTML = `<p class="warn">${esc(LAYER_LABELS[tab] ?? tab)} no está disponible: faltan ${missing.map(layerErrorDetail).map(esc).join(" y ")}. El resto de capas sigue funcionando.</p>`;
+    } else if (out.dataset.blocked === "1") {
+      out.dataset.blocked = "0";
+      out.className = "out";
+      out.innerHTML = "";
+    }
+  }
+}
+
+async function load() {
+  const results = await Promise.all(LAYERS.map(fetchLayer));
+  data = {};
+  layerErrors = {};
+  for (const result of results) {
+    if (result.ok) data[result.name] = result.data;
+    else layerErrors[result.name] = result.error;
+  }
+  populateUi();
+  renderFreshness();
+  applyLayerAvailability();
 }
 
 const tabs = [...document.querySelectorAll(".tab")];
@@ -179,10 +226,11 @@ selectTab(tabs[0]);
 
 $("t-go").addEventListener("click", () => {
   try {
-    const r = planTransport(requireData(), { origin: $("t-origin").value, destination: $("t-dest").value,
-      dayType: $("t-day").value, season: $("t-season").value, arriveBy: $("t-time").value,
+    const inputs = { arriveBy: $("t-time").value,
       durationMin: numberInput("t-dur", "la duración de la cita", 5, 720),
-      marginMin: numberInput("t-margin", "el margen", 0, 240) });
+      marginMin: numberInput("t-margin", "el margen", 0, 240) };
+    const r = planTransport(requireData("transporte", "salud"), { origin: $("t-origin").value, destination: $("t-dest").value,
+      dayType: $("t-day").value, season: $("t-season").value, ...inputs });
     const back = !r.firstReturn.available
       ? "Sin vuelta verificada tras la cita."
       : r.firstReturn.estimated
@@ -193,7 +241,7 @@ $("t-go").addEventListener("click", () => {
     $("t-out").innerHTML = `<h2>${esc(r.headline)}</h2>
       <p class="note"><strong>Resultado:</strong> ${verdictLabel(r.verdict, VERDICT_LABELS)} · <strong>Fiabilidad:</strong> ${esc(CONFIDENCE_LABELS[r.scheduleConfidence] ?? r.scheduleConfidence)}</p>
       ${r.estimateReason ? `<p class="note"><strong>Motivo:</strong> ${esc(REASON_LABELS[r.estimateReason] ?? r.estimateReason)}.</p>` : ""}
-      ${r.departureWindow ? `<p><strong>Franja de salida orientativa:</strong> ${esc(windowLabel(r.departureWindow))}${r.departureWindow.dayOffset === -1 ? " (el día anterior)" : ""}.</p>` : ""}
+      ${r.departureWindow ? `<p><strong>Franja de salida orientativa:</strong> ${esc(shareWindowLabel(r.departureWindow))}${r.departureWindow.dayOffset === -1 ? " (el día anterior)" : ""}.</p>` : ""}
       <p><strong>Ruta:</strong> ${esc(r.route)} · ≈${esc(r.oneWayMin)} min por trayecto (${esc(r.oneWayRange[0])}-${esc(r.oneWayRange[1])}), ${esc(r.transfers)} transbordo(s). Riesgo si pierdes el autobús: ${esc(r.risk)}.</p>
       <p><strong>Llegada:</strong> ${esc(r.arrivalStop)}${r.walkMin ? ` · paseo ≈${esc(r.walkMin)} min` : ""}</p>
       <p><strong>Primera vuelta tras la cita:</strong> ${back} <strong>Última vuelta útil:</strong> ${esc(r.lastReturnText)}</p>
@@ -201,7 +249,7 @@ $("t-go").addEventListener("click", () => {
       ${(r.notices ?? []).map((n) => `<p class="note">${noticeMeta(n)}</p>`).join("")}
       <p class="share"><button type="button" id="share-link">Copiar enlace</button>
       <button type="button" id="share-text">Copiar resultado</button></p>`;
-    bindShareButtons(r);
+    bindShareButtons(r, inputs);
   } catch (e) {
     $("t-out").className = "out";
     $("t-out").innerHTML = `<p class="warn">${esc(e?.message ?? "No se pudo calcular el trayecto.")}</p>`;
@@ -210,7 +258,7 @@ $("t-go").addEventListener("click", () => {
 
 $("s-go").addEventListener("click", () => {
   try {
-    const rows = rankHealth(requireData(), { origin: $("s-origin").value, healthCase: $("s-case").value, preference: $("s-pref").value });
+    const rows = rankHealth(requireData("transporte", "salud"), { origin: $("s-origin").value, healthCase: $("s-case").value, preference: $("s-pref").value });
     syncHashFromControls();
     $("s-out").innerHTML = rows.length
       ? `<ol>${rows.map((r) => `<li><strong>${esc(r.hospitalName)}</strong> — puntuación ${esc(r.score)}
@@ -223,7 +271,7 @@ $("s-go").addEventListener("click", () => {
 
 $("c-go").addEventListener("click", () => {
   try {
-    const r = carePlan(requireData(), { origin: $("c-origin").value, phase: $("c-phase").value,
+    const r = carePlan(requireData("transporte", "cuidados"), { origin: $("c-origin").value, phase: $("c-phase").value,
       grade: $("c-grade").value, livesAlone: $("c-alone").checked,
       preference: $("c-pref")?.value ?? "no-sabe" });
     syncHashFromControls();
@@ -243,7 +291,7 @@ $("c-go").addEventListener("click", () => {
       ${r.url ? `<p>${link(r.url, "Web oficial de servicios sociales")}</p>` : ""}
       <ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
       ${r.notices?.applicationDeadline ? `<p class="note">${noticeMeta(r.notices.applicationDeadline)}</p>` : ""}
-      <h3>Listas oficiales por servicio (${esc(requireData().manifest.layers.cuidados.cut)})</h3>
+      <h3>Listas oficiales por servicio (${esc(data.manifest?.layers?.cuidados?.cut ?? "sin fecha")})</h3>
       <ul>${r.waitingLists.map((l) => `<li>${esc(l.label)}: ${esc(Number(l.people).toLocaleString("es-ES"))} personas</li>`).join("")}</ul>
       <h3>Centros cercanos con financiación pública o concertada</h3>
       <ul>${centers}</ul>
@@ -294,14 +342,6 @@ for (const [, id] of SHARE_FIELDS) $(id).addEventListener("change", syncHashFrom
 // Arranque secuencial: los selects se pueblan en load(), así que el hash
 // compartido solo puede restaurarse después (antes, la carrera dejaba los
 // selects con valores por defecto). Si falla, «Reintentar» reejecuta start().
-function showLoadError(error) {
-  setControlsDisabled(true);
-  const detail = error?.message ? ` (${esc(error.message)})` : "";
-  $("freshness").innerHTML = `No se pudieron cargar los datos${detail}. <button type="button" id="retry-load">Reintentar</button>`;
-  $("freshness").classList.add("warn");
-  $("retry-load").addEventListener("click", () => { $("retry-load").disabled = true; start(); });
-}
-
 const TAB_FOR_PREFIX = [["t-", "tab-btn-transporte"], ["s-", "tab-btn-salud"], ["c-", "tab-btn-cuidados"]];
 const GO_FOR_PREFIX = [["t-", "t-go"], ["s-", "s-go"], ["c-", "c-go"]];
 
@@ -310,16 +350,19 @@ async function start() {
     $("freshness").classList.remove("warn");
     $("freshness").textContent = "Cargando fechas de los datos…";
     await load();
-    setControlsDisabled(false);
     const applied = applyControlsFromHash();
     if (applied) {
       const tab = TAB_FOR_PREFIX.find(([prefix]) => applied.some((id) => id.startsWith(prefix)));
       if (tab) $(tab[1]).click();
       for (const [prefix, id] of GO_FOR_PREFIX)
-        if (applied.some((field) => field.startsWith(prefix))) $(id).click();
+        if (applied.some((field) => field.startsWith(prefix)) && !$(id).disabled) $(id).click();
     }
   } catch (e) {
-    showLoadError(e);
+    const detail = e?.message ? ` (${esc(e.message)})` : "";
+    $("freshness").innerHTML = `No se pudieron cargar los datos${detail}. <button type="button" id="retry-load">Reintentar</button>`;
+    $("freshness").classList.add("warn");
+    const retry = $("retry-load");
+    if (retry) retry.addEventListener("click", () => { retry.disabled = true; start(); });
   }
 }
 

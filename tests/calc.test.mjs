@@ -23,10 +23,12 @@ test("Colmenar Viejo → La Paz, estar 10:00 laborable", () => {
   assert.equal(r.recommended.dep, "9:10");
   assert.equal(r.recommended.line, "726");
   assert.equal(r.recommended.arr, "9:39");
-  assert.equal(r.verdict, "ida-verificada");
-  assert.equal(r.returnVerified, false);
-  assert.equal(r.firstReturn.estimated, true);
-  assert.ok(r.warnings.some((w) => /vuelta no tiene expedición verificada/.test(w)));
+  assert.equal(r.verdict, "llegas-y-vuelves");
+  assert.equal(r.returnVerified, true);
+  assert.equal(r.returnPartial, false);
+  assert.equal(r.firstReturn.line, "724");
+  assert.equal(r.firstReturn.dep, "11:06");
+  assert.equal(r.firstReturn.arr, "11:30");
 });
 test("Cerceda → Fundación Jiménez Díaz sin vuelta tras la cita devuelve sin-vuelta", () => {
   const r = planTransport(data, { origin: "cerceda", destination: "fjd", arriveBy: "22:00", durationMin: 120 });
@@ -70,8 +72,21 @@ test("corredor con matriz 724 y ajuste de llegada a La Paz", () => {
   assert.equal(r.recommended.arr, "9:29");
   assert.equal(r.verdict, "llegas-y-vuelves");
   assert.equal(r.scheduleConfidence, "verificado");
-  assert.equal(r.returnPartial, true);
-  assert.match(r.headline, /Primera vuelta desde el intercambiador/);
+  assert.equal(r.returnPartial, false);
+  assert.equal(r.firstReturn.line, "724");
+  assert.equal(r.firstReturn.dep, "11:06");
+  assert.equal(r.firstReturn.arr, "12:00");
+  assert.match(r.headline, /Primera vuelta verificada/);
+});
+test("returnOffset en tablas de líneas solo desplaza la salida, no la llegada", () => {
+  const d = structuredClone(data);
+  d.transporte.origins["test-origin"] = { name: "Test" };
+  d.transporte.schedules.lines.TEST = { laborable: { "oct-jun": "8:00 10:00", "jul-sep": "8:00 10:00", agosto: "8:00 10:00" }, sabado: "8:00", domingo: "8:00" };
+  d.transporte.corridors.push({ id: "test-offset", origin: "test-origin", destinations: ["fjd"], rideMin: 20,
+    outbound: [{ line: "T", table: "TEST" }], return: [{ line: "T", table: "TEST" }], returnOffset: { fjd: 5 } });
+  const r = planTransport(d, { origin: "test-origin", destination: "fjd", arriveBy: "08:50", durationMin: 30, dayType: "laborable", season: "oct-jun" });
+  assert.equal(r.firstReturn.dep, "10:05");
+  assert.equal(r.firstReturn.arr, "10:20");
 });
 test("sin corredor verificado devuelve estimación con motivo y franja", () => {
   const r = planTransport(data, { origin: "mataelpino", destination: "moncloa", arriveBy: "10:00" });
@@ -180,6 +195,15 @@ test("rankHealth y planTransport exponen la confianza del viaje", () => {
   assert.equal(planTransport(data, { origin: "cerceda", destination: "fjd", arriveBy: "09:00" }).travelConfidence, "verificado");
   assert.equal(planTransport(data, { origin: "guadarrama", destination: "fjd", arriveBy: "10:00" }).travelConfidence, "parcial");
   assert.equal(planTransport(data, { origin: "guadarrama", destination: "plaza-castilla", arriveBy: "10:00" }).travelConfidence, "estimado");
+
+  for (const row of rows) {
+    const plan = planTransport(data, { origin: "cerceda", destination: row.hospital });
+    assert.equal(row.route, plan.route);
+    assert.equal(row.oneWayMin, plan.oneWayMin);
+    assert.equal(row.transfers, plan.transfers);
+    assert.equal(row.status, plan.status);
+    assert.equal(row.travelConfidence, plan.travelConfidence);
+  }
 });
 
 test("carePlan filtra centros con nearbyTowns de los datos, no con código", () => {

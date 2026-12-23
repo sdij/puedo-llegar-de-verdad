@@ -40,8 +40,9 @@ workflow de despliegue.
   matriciales, fuentes PDF, casos y hospitales) se declara en
   `config/coverage.json`; la aplica `scripts/validate.mjs` y se resume con
   `npm run coverage`. La extracción de horarios desde PDF CRTM es asistida:
-  `npm run extract:transporte` genera un candidato en `/tmp` con avisos y
-  revisión humana obligatoria, sin tocar `data/current`.
+  `npm run extract:transporte` genera un candidato en `/tmp` con avisos,
+  rejillas normalizadas y revisión humana obligatoria, sin tocar
+  `data/current`; `--strict` falla si el tamaño o SHA-256 no coinciden.
 
 ### Workflows
 
@@ -49,7 +50,7 @@ workflow de despliegue.
 |---|---|---|
 | `.github/workflows/deploy.yml` | Push a `main`, manual o llamado por el de actualización | `npm test` + `npm run build` + despliegue a Pages (permisos mínimos: `contents: read` para construir; `pages: write` + `id-token: write` solo en el job de despliegue) |
 | `.github/workflows/update.yml` | Transporte diario 05:15 UTC · Salud lunes 05:30 UTC · Cuidados día 2 05:45 UTC · manual | Comprueba la fuente oficial con `scripts/update.mjs`, usa peticiones condicionales y extracción semántica de HTML, sube informe como artefacto y decide según el resultado |
-| `.github/workflows/ci.yml` | Pull request a `main` o manual | `npm run validate` + `npm test` + `npm run build` antes de integrar cambios |
+| `.github/workflows/ci.yml` | Pull request a `main` o manual | `npm run validate` + `npm run coverage` + `npm test` + `npm run build` antes de integrar cambios |
 
 Resultados posibles de una comprobación:
 
@@ -145,8 +146,8 @@ npm start           # solo vista previa local con Node; producción es estática
 
 Casos verificados en tests: Cerceda→Fundación Jiménez Díaz estar 9:00
 (672A 7:28, llegada ≈8:33; vuelta verificada 672 10:20→≈11:18 →
-`llegas-y-vuelves`); Colmenar Viejo→La Paz 10:00 (726 9:10, ≈9:39, vuelta
-por verificar → `ida-verificada`); cita tardía sin vuelta → `sin-vuelta`;
+`llegas-y-vuelves`); Colmenar Viejo→La Paz 10:00 (726 9:10, ≈9:39, vuelta verificada 724
+11:06→11:30 → `llegas-y-vuelves`); cita tardía sin vuelta → `sin-vuelta`;
 margen insuficiente → `no-llegas`; corredor sin expediciones verificadas →
 `por-verificar`; entradas inválidas con error en español; traumatología desde
 Cerceda con Villalba primero (25,6); Cuidados sin solicitar viviendo sola
@@ -164,7 +165,7 @@ expediciones preferentes); validación que rechaza corredores, gateways, cobertu
 de salud/cuidados mal definidos; extracción de rejillas/frecuencias y
 cobertura de escenarios; build con rutas relativas, service worker
 versionado para subruta de Pages, iconos PNG precacheados, botón de reintento
-en fallo de carga, tema oscuro e impresión, y enlace compartible (Transporte,
+en fallo de carga (con carga independiente por capa y reintento), tema oscuro e impresión, y enlace compartible (Transporte,
 Salud y Cuidados) que se sincroniza al cambiar los controles.
 
 Cache y service worker: el build calcula un `buildId` (hash del shell, el

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SHARE_FIELDS, DEFAULT_TRANSPORT_CONTROLS, DEFAULT_CONTROLS, buildShareParams, applyShareParams } from "../src/share.mjs";
+import { SHARE_FIELDS, DEFAULT_TRANSPORT_CONTROLS, DEFAULT_CONTROLS, buildShareParams, applyShareParams, buildShareText } from "../src/share.mjs";
 
 const selectEl = (values) => ({ options: values.map((v) => ({ value: v })), value: "" });
 const inputEl = (type, max) => ({ type, value: "", ...(max === undefined ? {} : { max }) });
@@ -86,4 +86,17 @@ test("DEFAULT_TRANSPORT_CONTROLS cubre el transporte y DEFAULT_CONTROLS todo lo 
       : inputEl(id === "t-time" ? "time" : "number", id === "t-dur" ? "720" : id === "t-margin" ? "240" : undefined));
   const applied = applyShareParams(buildShareParams(DEFAULT_CONTROLS), resolve);
   assert.equal(applied.length, 11);
+});
+
+test("buildShareText usa la instantánea de entradas del cálculo, no controles posteriores", () => {
+  const result = {
+    headline: "Sal a las 8:00 y llegas 9:00.",
+    verdict: "llegas-y-vuelves", scheduleConfidence: "verificado",
+    route: "672", oneWayMin: 60, oneWayRange: [55, 70], transfers: 0,
+    departureWindow: null,
+  };
+  const text = buildShareText(result, { arriveBy: "09:00", durationMin: 45, marginMin: 10 }, "https://example.test/app/");
+  assert.match(text, /Debo estar a las 09:00 \(cita de 45 min, margen 10 min\)/);
+  assert.ok(!/10:00/.test(text));
+  assert.match(text, /https:\/\/example\.test\/app\/$/m);
 });

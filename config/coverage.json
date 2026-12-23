@@ -1,8 +1,8 @@
 {
   "transporte": {
     "origins": 10,
-    "corridors": 28,
-    "lineTables": 22,
+    "corridors": 29,
+    "lineTables": 26,
     "matrixTables": 12,
     "pdfSources": 18
   },

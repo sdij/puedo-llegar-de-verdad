@@ -52,7 +52,7 @@ test("validate rechaza corredores y gateways mal definidos", async () => {
     ["id duplicado", (t) => { t.corridors[1].id = t.corridors[0].id; }, /id duplicado/],
     ["corredor solapado", (t) => { t.corridors.push({ ...structuredClone(listCorridor(t)), id: "otro-corredor" }); }, /ya cubierto por/],
     ["fuentes PDF de menos", (t) => { t.pdfSources.pop(); }, /pdfSources: deben ser 18 fuentes/],
-    ["corredores de menos", (t) => { t.corridors.pop(); }, /corridors: deben ser 28 corredores/],
+    ["corredores de menos", (t) => { t.corridors.pop(); }, /corridors: deben ser 29 corredores/],
     ["zeroWalkDestinations fuera de destinos", (t) => { listCorridor(t).zeroWalkDestinations.push("inventado"); }, /zeroWalkDestinations\.inventado: destino no cubierto/],
     ["matrix inexistente", (t) => { matrixEntry(matrixCorridor(t)).table = "999X"; }, /tabla matricial inexistente 999X/],
     ["matrix sin columnas", (t) => { matrixEntry(matrixCorridor(t)).matrix.depCol = "x"; }, /matrix: debe tener depCol\/arrCol enteros/],

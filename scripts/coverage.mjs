@@ -105,4 +105,4 @@ if (json) {
   for (const s of pdfStatus) console.log(`- ${s.id} ${s.extracted ? `extraído en ${s.where}` : "pendiente de extracción/revisión"}`);
   console.log(`\nPendientes: ${pending.map((s) => s.id).join(", ") || "ninguno"}`);
 }
-if (countDiffs.length && !json) process.exitCode = 1;
+if (countDiffs.length) process.exitCode = 1;

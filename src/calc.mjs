@@ -135,7 +135,7 @@ function entryDepartures(t, corridor, entry, { direction, destination, dayType, 
     const depOut = dep + offset;
     const arr = direction === "out"
       ? depOut + ride + (onward ? onward.min : corridorWalk(t, corridor, destination, tpl))
-      : depOut + ride;
+      : dep + ride;
     return { line: entry.line, dep: depOut, arr, direct: entry.direct === true };
   }).sort((x, y) => x.dep - y.dep);
 }
@@ -334,7 +334,9 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
     verdict,
     headline,
     route, oneWayMin: tpl.oneWayMin, oneWayRange: tpl.oneWayRange,
-    transfers: tpl.transfers, arrivalStop: tpl.arrivalStop, walkMin: tpl.walkMin,
+    transfers: tpl.transfers, status: tpl.status, criticalGapMin: tpl.criticalGapMin,
+    uncertaintyDays: tpl.uncertaintyDays ?? 0,
+    arrivalStop: tpl.arrivalStop, walkMin: tpl.walkMin,
     criticalText: tpl.criticalText, pocoRazonable: poco, travelConfidence, scheduleConfidence,
     estimateReason, departureWindow,
     notices: holidayNotice ? [holidayNotice] : [],
@@ -359,17 +361,13 @@ export function rankHealth(data, { origin = "cerceda", healthCase = "traumatolog
   const gapLoad = (g) => (g <= 15 ? 0 : g <= 30 ? 1 : g <= 45 ? 1.75 : g <= 60 ? 2.5 : 4) * w.gapFactor;
   const longLoad = (m) => (m > 120 ? 6 : m > 105 ? 3 : 0) * w.longFactor;
   return data.salud.waits.filter((r) => r.healthCase === healthCase).map((r) => {
-    const tpl = travelTemplate(data.transporte, origin, r.hospital);
-    const outbound = resolveOutbound(data.transporte, origin, r.hospital, "laborable", "oct-jun", tpl);
-    const travelConfidence = outbound.mode === "full" ? "verificado"
-      : outbound.mode === "partial" ? "parcial"
-        : tpl.status === "por-verificar" ? "por-verificar" : "estimado";
-    const load = tpl.oneWayMin * 2 / 60 * w.perHour + tpl.transfers * w.perTransfer
-      + gapLoad(tpl.criticalGapMin) + longLoad(tpl.oneWayMin) + (tpl.uncertaintyDays ?? 0);
+    const plan = planTransport(data, { origin, destination: r.hospital });
+    const load = plan.oneWayMin * 2 / 60 * w.perHour + plan.transfers * w.perTransfer
+      + gapLoad(plan.criticalGapMin) + longLoad(plan.oneWayMin) + (plan.uncertaintyDays ?? 0);
     return { hospital: r.hospital, hospitalName: data.salud.hospitals[r.hospital]?.name ?? r.hospital,
-      patients: r.patients, meanWaitDays: r.meanWaitDays, oneWayMin: tpl.oneWayMin,
-      transfers: tpl.transfers, route: tpl.route, status: tpl.status,
-      travelConfidence,
+      patients: r.patients, meanWaitDays: r.meanWaitDays, oneWayMin: plan.oneWayMin,
+      transfers: plan.transfers, route: plan.route, status: plan.status,
+      travelConfidence: plan.travelConfidence,
       travelLoadDays: Math.round(load * 10) / 10,
       score: Math.round((r.meanWaitDays + load) * 10) / 10 };
   }).sort((a, b) => a.score - b.score);

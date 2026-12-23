@@ -14,18 +14,28 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
   mezcla de tipos de día en la 672). Por eso el pipeline detecta cambios pero
   no regenera horarios sin extracción y validación de cobertura.
 - Extracción repetible: `npm run extract:transporte -- --id 8653H1 --pdf-dir /tmp/crtm --out /tmp/candidato.json`
-  descarga si falta (o usa `--no-download`), comprueba tamaño/SHA-256 contra
-  `pdfSources`, ejecuta `pdftotext -layout` y deja un candidato con rejillas,
-  horas, reglas de frecuencia y avisos. El candidato **no** modifica
+  descarga si falta (o usa `--no-download`), con timeout de 30 s y límite de
+  10 MiB, comprueba tamaño/SHA-256 contra `pdfSources` (con `--strict` falla
+  si no coinciden), ejecuta `pdftotext -layout` y deja un candidato con
+  rejillas, horas, reglas de frecuencia, `normalizedGrids` (horas deduplicadas
+  y ordenadas por rejilla) y avisos. El candidato **no** modifica
   `data/current`: se contrasta con el PDF y se promociona a mano.
-- Estado de los PDF pendientes de revisión: 653H1/H2 y 655H1/H2 tienen
-  rejillas de horas y notas de días lectivos; 224H1/H2 usa reglas de
-  frecuencia y días lectivos/no lectivos, difícil de mapear al esquema actual.
-  Además, el `8224H1.pdf` descargado el 22-12-2026 no coincide con el SHA-256
-  guardado (tamaño 270955 frente a 259203): no promover sin revisar la fuente.
+- Horarios promovidos desde PDF: 653H1/H2 y 655H1/H2 ya están en
+  `schedules.lines` (26 tablas). Notas de revisión: en 653H2 el PDF imprime
+  `19:19` literal y un `15:45` duplicado (se conserva el primero y se
+  deduplica el segundo); el esquema no distingue fin de semana de agosto, así
+  que 653 usa la rejilla general de septiembre-julio para sábado/domingo.
+- PDF pendientes de revisión: 8224H1/H2 usan reglas de frecuencia y días
+  lectivos/no lectivos, difíciles de mapear al esquema actual; 224H1/H2
+  (fuera de `pdfSources`) también tiene reglas de frecuencia y lectivos
+  pendientes de revisión humana. El
+  `8224H1.pdf` local del 22-12-2026 estaba obsoleto (270955 bytes); la
+  descarga oficial fresca (259203 bytes, SHA-256 `3f142f6f…`) coincide con
+  `pdfSources`, así que no hay cambio de datos.
 - Cobertura del motor: `npm run coverage` resume corredores, tablas, fuentes
   PDF, escenarios verificados/parciales/estimados y PDFs pendientes; los
-  recuentos esperados viven en `config/coverage.json`.
+  recuentos esperados viven en `config/coverage.json`. Devuelve código 1 si
+  hay discrepancias, también con `--json`.
 
 ## Salud — Comunidad de Madrid / SERMAS (semanal)
 
@@ -55,8 +65,9 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
 - `transporte.json > corridors`: corredores con expediciones verificadas
   (origen, destinos, `rideMin`, tablas `outbound`/`return` con `direct: true`
   en las expediciones directas preferentes, o tabla de dobles horas `matrix`
-  con `line` y `arrivalAdjust` por destino, y `zeroWalkDestinations`). Añadir
-  un corredor es solo datos: el motor y la validación lo recogen sin tocar
+  con `line` y `arrivalAdjust` por destino, `returnOffset` por destino para
+  ajustar solo la salida de la vuelta y `zeroWalkDestinations`). Añadir un
+  corredor es solo datos: el motor y la validación lo recogen sin tocar
   código.
 - `transporte.json > directHospitalGateways`: hospital → clave de
   `gatewayTravel` con la opción directa estimada cuando no hay expedición

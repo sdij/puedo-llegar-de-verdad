@@ -35,6 +35,28 @@ export const DEFAULT_CONTROLS = {
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+export const VERDICT_LABELS = { "llegas-y-vuelves": "Llegas y vuelves", "ida-verificada": "Llegas; vuelta por verificar",
+  "ida-parcial": "Salida verificada; llegada estimada",
+  "sin-vuelta": "Llegas; sin vuelta verificada", "no-llegas": "No llegas con el margen pedido", "por-verificar": "Por verificar" };
+export const CONFIDENCE_LABELS = { verificado: "horario verificado", parcial: "parcial: salida verificada y llegada estimada",
+  estimado: "estimación orientativa", "por-verificar": "por verificar" };
+
+export function shareWindowLabel(w) {
+  const prefix = w.dayOffset === -1 ? "día anterior " : w.dayOffset === 1 ? "día siguiente " : "";
+  return `${prefix}${w.from}–${w.to}`;
+}
+
+export function buildShareText(r, inputs, url) {
+  return [
+    r.headline,
+    `Resultado: ${VERDICT_LABELS[r.verdict] ?? r.verdict}`,
+    `Fiabilidad: ${CONFIDENCE_LABELS[r.scheduleConfidence] ?? r.scheduleConfidence}${r.departureWindow ? ` · salida orientativa ${shareWindowLabel(r.departureWindow)}` : ""}`,
+    `Ruta: ${r.route} · ≈${r.oneWayMin} min por trayecto (${r.oneWayRange[0]}-${r.oneWayRange[1]}), ${r.transfers} transbordo(s).`,
+    `Debo estar a las ${inputs.arriveBy} (cita de ${inputs.durationMin} min, margen ${inputs.marginMin} min).`,
+    `Verificado con ¿Puedo llegar de verdad? ${url}`,
+  ].join("\n");
+}
+
 export function buildShareParams(values) {
   const params = new URLSearchParams();
   for (const [key, id] of SHARE_FIELDS) params.set(key, String(values[id] ?? ""));

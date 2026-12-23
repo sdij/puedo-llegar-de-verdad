@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { candidateFromLayout } from "./lib/extract-transport.mjs";
+import { candidateFromLayout, fetchPdf, strictFailures, MAX_PDF_BYTES } from "./lib/extract-transport.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -14,6 +14,7 @@ const valueOf = (name) => { const i = args.indexOf(name); return i > -1 ? args[i
 const outPath = valueOf("--out") ? path.resolve(valueOf("--out")) : null;
 const pdfDir = valueOf("--pdf-dir") ? path.resolve(valueOf("--pdf-dir")) : path.join(tmpdir(), "puedo-llegar-crtm");
 const noDownload = args.includes("--no-download");
+const strict = args.includes("--strict");
 const ids = [];
 for (let i = 0; i < args.length; i++) if (args[i] === "--id" && args[i + 1]) ids.push(args[i + 1]);
 
@@ -33,10 +34,13 @@ for (const src of selected) {
   try { bytes = await readFile(file); }
   catch {
     if (noDownload) { console.error(`Falta ${file} y se pidió --no-download.`); process.exit(1); }
-    const res = await fetch(src.url);
-    if (!res.ok) { console.error(`${src.id}: HTTP ${res.status}`); process.exit(1); }
-    bytes = Buffer.from(await res.arrayBuffer());
+    try { bytes = await fetchPdf(src.url); }
+    catch (e) { console.error(`${src.id}: ${e?.message ?? "descarga fallida"}`); process.exit(1); }
     await writeFile(file, bytes);
+  }
+  if (bytes.length > MAX_PDF_BYTES) {
+    console.error(`${src.id}: PDF demasiado grande (${bytes.length} bytes; límite ${MAX_PDF_BYTES})`);
+    process.exit(1);
   }
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const pdf = { path: file, size: bytes.length, expectedSize: src.size, sizeOk: bytes.length === src.size,
@@ -47,10 +51,17 @@ for (const src of selected) {
   candidates.push(candidate);
   console.error(`${src.id}: ${candidate.summary.clocks} horas, ${candidate.summary.hourGrids} rejillas, ${candidate.summary.frequencyRules} reglas de frecuencia${candidate.hashOk ? "" : " [SHA256 NO COINCIDE]"}`);
 }
+if (strict) {
+  const failed = strictFailures(candidates);
+  if (failed.length) {
+    console.error(`Extracción estricta fallida: SHA-256 o tamaño no coinciden en ${failed.join(", ")}.`);
+    process.exit(1);
+  }
+}
 const output = {
   generatedAt: new Date().toISOString().slice(0, 10),
   dataVersion: manifest,
-  note: "Candidato para revisión humana. No modifica data/current; contrasta con el PDF y promociona con --candidate.",
+  note: "Candidato para revisión humana. No modifica data/current; revisa las tablas y promociónalas con el flujo de actualización o editando data/current tras validar.",
   sources: candidates,
 };
 const json = JSON.stringify(output, null, 2) + "\n";
