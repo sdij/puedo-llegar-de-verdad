@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T19:02:58.657Z",
+  "updatedAt": "2026-12-23T19:30:20.257Z",
   "sources": {
     "https://datos.comunidad.madrid/dataset/red_de_autobuses_interurbanos_horarios_topologia": {
       "sha256": "0336659ed917693d575dae39630c8dfc7d679ba05478f4c6673b930c9e84bdbe",
@@ -115,6 +115,55 @@
       "etag": "\"1dd34a556b002a3\"",
       "size": 393635,
       "checkedAt": "2026-12-23T19:02:58.657Z"
+    },
+    "https://www.comunidad.madrid/salud/lista-espera-sanitaria": {
+      "sha256": "16030accf7062e731135494cb823bd87b69efca177f693b8452f864dbf53358d",
+      "etag": "\"1798053506:dtagent1035126112313265835sf:dtagent1035126112313265835sf\"",
+      "lastModified": "Wed, 23 Dec 2026 19:18:24 GMT",
+      "size": 166654,
+      "checkedAt": "2026-12-23T19:30:20.257Z"
+    },
+    "https://www.comunidad.madrid/salud/lista-espera-consultas-externas": {
+      "sha256": "0c010e02db165810454168ddfeed9203e459d01747ed2cb93ee7566328f5be6b",
+      "etag": "\"1798050765:dtagent1035126112313265835sf:dtagent1035126112313265835sf\"",
+      "lastModified": "Wed, 23 Dec 2026 18:32:43 GMT",
+      "size": 165697,
+      "checkedAt": "2026-12-23T19:30:20.257Z"
+    },
+    "https://www.comunidad.madrid/salud/lista-espera-pruebas-diagnosticas-terapeuticas": {
+      "sha256": "e026b5cf6abd4da34d1444426685d7d59cb54cbb86382a2cb669dfbb97bd7426",
+      "etag": "\"1798024003:dtagent1035126112313265835sf:dtagent1035126112313265835sf\"",
+      "lastModified": "Wed, 23 Dec 2026 11:06:41 GMT",
+      "size": 165072,
+      "checkedAt": "2026-12-23T19:30:20.257Z"
+    },
+    "https://www.comunidad.madrid/salud/lista-espera-quirurgica": {
+      "sha256": "810cacfd18e86ae7b98543f33c6d8e5e8b473462f6d3c657316e293d961aaf2f",
+      "etag": "\"1798046040:dtagent1035126112313265835sf:dtagent1035126112313265835sf\"",
+      "lastModified": "Wed, 23 Dec 2026 17:13:58 GMT",
+      "size": 195031,
+      "checkedAt": "2026-12-23T19:30:20.257Z"
+    },
+    "https://www.comunidad.madrid/asuntos-sociales/lista-espera-servicios-prestaciones-atencion-dependencia": {
+      "sha256": "bb4b3ddcb70de58215299cbdf4ec1c8ab17b218a14b6d4bd7d36cd0cfd8fb6d7",
+      "etag": "\"1798029195:dtagent1035126112313265835sf:dtagent1035126112313265835sf\"",
+      "lastModified": "Wed, 23 Dec 2026 12:33:13 GMT",
+      "size": 146797,
+      "checkedAt": "2026-12-23T19:30:20.257Z"
+    },
+    "https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia": {
+      "sha256": "9bd2c806942a4dfd262c504ac902165cc6b4fca6b517f8c3d55a725f91835aa8",
+      "etag": "\"1798033204:dtagent1035126112313265835sf:dtagent1035126112313265835sf\"",
+      "lastModified": "Wed, 23 Dec 2026 13:40:02 GMT",
+      "size": 942057,
+      "checkedAt": "2026-12-23T19:30:20.257Z"
+    },
+    "https://sede.comunidad.madrid/prestacion-social/reconocimiento-dependencia": {
+      "sha256": "008ed65501146357ead206034f91b4289708d5cef177b51b4be1a0b51c52c865",
+      "etag": "\"1798053382\"",
+      "lastModified": "Wed, 23 Dec 2026 19:16:22 GMT",
+      "size": 101218,
+      "checkedAt": "2026-12-23T19:30:20.257Z"
     }
   }
 }
