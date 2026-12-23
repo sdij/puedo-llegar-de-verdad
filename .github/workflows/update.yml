@@ -34,6 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -187,7 +188,7 @@ jobs:
           for attempt in 1 2 3; do
             if git push "$push_url" HEAD:main; then pushed=true; break; fi
             sleep $((attempt * 2))
-            git pull --rebase origin main || { git rebase --abort 2>/dev/null || true; exit 1; }
+            git pull --rebase "$push_url" main || { git rebase --abort 2>/dev/null || true; exit 1; }
           done
           if [ "$pushed" != "true" ]; then
             echo "No se pudo empujar el commit a main tras varios intentos" >&2
