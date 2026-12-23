@@ -23,6 +23,9 @@ workflow de despliegue.
   `https://usuario.github.io/repo/` y en un dominio propio en la raíz.
 - La UI lee el JSON al abrir y muestra banner con fecha/fuente por capa. Si
   una capa está `stale`, avisa y sirve la última versión verificada.
+- El botón «Limpiar» de cada pestaña restaura sus controles por defecto,
+  quita el hash de la URL y vacía el panel de resultados: la página vuelve al
+  estado inicial sin calcular nada.
 - Datos iniciales extraídos de la beta verificada el 21-12-2026:
   Transporte (horarios CRTM), Salud (demoras de noviembre de 2026) y Cuidados
   (listas a 30-11-2026). Los avisos legales y fechados viven en

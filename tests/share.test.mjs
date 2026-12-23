@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SHARE_FIELDS, buildShareParams, applyShareParams } from "../src/share.mjs";
+import { SHARE_FIELDS, DEFAULT_TRANSPORT_CONTROLS, buildShareParams, applyShareParams } from "../src/share.mjs";
 
 const selectEl = (values) => ({ options: values.map((v) => ({ value: v })), value: "" });
 const inputEl = (type) => ({ type, value: "" });
@@ -48,4 +48,23 @@ test("buildShareParams serializa los 7 campos de SHARE_FIELDS en orden estable",
   assert.deepEqual([...params.keys()], SHARE_FIELDS.map(([key]) => key));
   assert.equal(params.get("o"), "o-v");
   assert.equal(params.get("m"), "m-v");
+});
+
+test("DEFAULT_TRANSPORT_CONTROLS cubre todos los campos compartibles", () => {
+  for (const [, id] of SHARE_FIELDS) assert.ok(id in DEFAULT_TRANSPORT_CONTROLS, `falta default para ${id}`);
+  assert.equal(DEFAULT_TRANSPORT_CONTROLS["t-origin"], "");
+  assert.equal(DEFAULT_TRANSPORT_CONTROLS["t-dest"], "fjd");
+  assert.equal(DEFAULT_TRANSPORT_CONTROLS["t-day"], "laborable");
+  assert.equal(DEFAULT_TRANSPORT_CONTROLS["t-season"], "oct-jun");
+  assert.equal(DEFAULT_TRANSPORT_CONTROLS["t-time"], "10:00");
+  assert.equal(DEFAULT_TRANSPORT_CONTROLS["t-dur"], "60");
+  assert.equal(DEFAULT_TRANSPORT_CONTROLS["t-margin"], "15");
+  // Los defaults deben ser valores válidos al restaurarlos por hash también.
+  const applied = applyShareParams(buildShareParams(DEFAULT_TRANSPORT_CONTROLS), (id) =>
+    id === "t-origin" ? selectEl(["cerceda", "el-boalo"])
+      : id === "t-dest" ? selectEl(["fjd", "la-paz"])
+      : id === "t-day" ? selectEl(["laborable", "sabado", "domingo"])
+      : id === "t-season" ? selectEl(["oct-jun", "jul-sep", "agosto"])
+      : inputEl(id === "t-time" ? "time" : "number"));
+  assert.equal(applied.length, 6);
 });

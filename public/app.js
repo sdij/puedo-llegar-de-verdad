@@ -1,5 +1,5 @@
 import { planTransport, rankHealth, carePlan } from "./src/calc.mjs";
-import { SHARE_FIELDS, buildShareParams, applyShareParams } from "./src/share.mjs";
+import { SHARE_FIELDS, DEFAULT_TRANSPORT_CONTROLS, buildShareParams, applyShareParams } from "./src/share.mjs";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (value) => {
@@ -34,6 +34,10 @@ const VERDICT_LABELS = { "llegas-y-vuelves": "Llegas y vuelves", "ida-verificada
   "sin-vuelta": "Llegas; sin vuelta verificada", "no-llegas": "No llegas con el margen pedido", "por-verificar": "Por verificar" };
 
 // --- Enlace compartible (parámetros en el hash, nunca en el servidor) ---
+function clearHash() {
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
 function syncHashFromControls() {
   const values = Object.fromEntries(SHARE_FIELDS.map(([, id]) => [id, $(id).value]));
   history.replaceState(null, "", `#${buildShareParams(values).toString()}`);
@@ -229,6 +233,35 @@ $("c-go").addEventListener("click", () => {
   } catch (e) {
     $("c-out").innerHTML = `<p class="warn">${esc(e?.message ?? "No se pudo preparar la orientación.")}</p>`;
   }
+});
+
+// --- Limpiar: controles por defecto, sin hash y panel de resultados vacío ---
+$("t-clear").addEventListener("click", () => {
+  clearHash();
+  for (const [id, value] of Object.entries(DEFAULT_TRANSPORT_CONTROLS)) {
+    if (value) $(id).value = value;
+    else $(id).selectedIndex = 0;
+  }
+  $("t-out").className = "out";
+  $("t-out").innerHTML = "";
+});
+
+$("s-clear").addEventListener("click", () => {
+  clearHash();
+  $("s-origin").selectedIndex = 0;
+  $("s-case").selectedIndex = 0;
+  $("s-pref").value = "equilibrio";
+  $("s-out").innerHTML = "";
+});
+
+$("c-clear").addEventListener("click", () => {
+  clearHash();
+  $("c-origin").selectedIndex = 0;
+  $("c-phase").value = "sin-solicitar";
+  $("c-grade").value = "desconocido";
+  $("c-alone").checked = true;
+  $("c-pref").value = "no-sabe";
+  $("c-out").innerHTML = "";
 });
 
 const boot = Promise.all([load(), Promise.resolve().then(() => applyControlsFromHash())]).then(([, hasHash]) => {

@@ -4,6 +4,18 @@
 // el arranque con un enlace compartido (los <input> no tienen .options).
 export const SHARE_FIELDS = [["o", "t-origin"], ["d", "t-dest"], ["day", "t-day"], ["season", "t-season"], ["t", "t-time"], ["dur", "t-dur"], ["m", "t-margin"]];
 
+// Valores por defecto de los controles de transporte al limpiar. "" en t-origin
+// significa "primera opción" (los selects de origen se pueblan desde los datos).
+export const DEFAULT_TRANSPORT_CONTROLS = {
+  "t-origin": "",
+  "t-dest": "fjd",
+  "t-day": "laborable",
+  "t-season": "oct-jun",
+  "t-time": "10:00",
+  "t-dur": "60",
+  "t-margin": "15",
+};
+
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function buildShareParams(values) {

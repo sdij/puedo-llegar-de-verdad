@@ -34,6 +34,7 @@
     <label>Duración de la cita (min) <input id="t-dur" type="number" value="60" min="5" step="5"></label>
     <label>Margen (min) <input id="t-margin" type="number" value="15" min="0" step="5"></label>
     <button id="t-go" class="primary">¿Puedo llegar y volver?</button>
+    <button id="t-clear" type="button" class="clear">Limpiar</button>
     <div id="t-out" class="out" aria-live="polite"></div>
   </section>
   <section id="tab-salud" role="tabpanel" aria-labelledby="tab-btn-salud" hidden>
@@ -42,6 +43,7 @@
     <label>Preferencia <select id="s-pref"><option value="equilibrio">Equilibrio espera + viaje</option>
       <option value="espera">Priorizar menor espera</option><option value="viaje">Priorizar viaje corto</option></select></label>
     <button id="s-go" class="primary">Comparar hospitales</button>
+    <button id="s-clear" type="button" class="clear">Limpiar</button>
     <div id="s-out" class="out" aria-live="polite"></div>
     <p class="note">La demora media describe a quienes ya esperaban a fecha de corte; no predice tu fecha.
     La prioridad clínica manda. No introduzcas DNI, tarjeta sanitaria ni diagnóstico.</p>
@@ -59,6 +61,7 @@
       <option value="publica">Financiación pública o total</option></select></label>
     <label class="check"><input id="c-alone" type="checkbox" checked> Vive sola</label>
     <button id="c-go" class="primary">Qué hacer esta semana</button>
+    <button id="c-clear" type="button" class="clear">Limpiar</button>
     <div id="c-out" class="out" aria-live="polite"></div>
   </section>
 </main>
