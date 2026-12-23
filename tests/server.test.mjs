@@ -13,7 +13,7 @@ function request(port, requestPath) {
       let body = "";
       res.setEncoding("utf8");
       res.on("data", (chunk) => { body += chunk; });
-      res.on("end", () => resolve({ status: res.statusCode, body }));
+      res.on("end", () => resolve({ status: res.statusCode, body, headers: res.headers }));
     });
     req.on("error", reject);
   });
@@ -49,4 +49,9 @@ test("server devuelve 400 ante URL malformada o traversal y sigue atendiendo /he
   const health = await request(port, "/healthz");
   assert.equal(health.status, 200);
   assert.equal(JSON.parse(health.body).ok, true);
+  const icon = await request(port, "/icon-192.png");
+  assert.equal(icon.status, 200);
+  assert.equal(icon.headers["content-type"], "image/png");
+  assert.equal(icon.headers["x-content-type-options"], "nosniff");
+  assert.match(icon.headers["content-security-policy"] ?? "", /default-src 'self'/);
 });

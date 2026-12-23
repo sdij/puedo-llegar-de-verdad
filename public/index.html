@@ -32,8 +32,8 @@
     <label>Temporada (laborables) <select id="t-season"><option value="oct-jun">Octubre-junio</option>
       <option value="jul-sep">Julio-septiembre</option><option value="agosto">Agosto</option></select></label>
     <label>Hora a la que debes estar <input id="t-time" type="time" value="10:00"></label>
-    <label>Duración de la cita (min) <input id="t-dur" type="number" value="60" min="5" step="5"></label>
-    <label>Margen (min) <input id="t-margin" type="number" value="15" min="0" step="5"></label>
+    <label>Duración de la cita (min) <input id="t-dur" type="number" value="60" min="5" max="720" step="5"></label>
+    <label>Margen (min) <input id="t-margin" type="number" value="15" min="0" max="240" step="5"></label>
     <button id="t-go" class="primary">¿Puedo llegar y volver?</button>
     <button id="t-clear" type="button" class="clear">Limpiar</button>
     <div id="t-out" class="out" aria-live="polite"></div>

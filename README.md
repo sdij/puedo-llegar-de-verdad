@@ -157,8 +157,8 @@ que gobiernan el cálculo desde los datos (incluido `direct: true` para
 expediciones preferentes); validación que rechaza corredores, gateways y datos
 de salud/cuidados mal definidos; build con rutas relativas, service worker
 versionado para subruta de Pages, iconos PNG precacheados, botón de reintento
-en fallo de carga y enlace compartible que se sincroniza al cambiar los
-controles.
+en fallo de carga, tema oscuro e impresión, y enlace compartible (Transporte,
+Salud y Cuidados) que se sincroniza al cambiar los controles.
 
 Cache y service worker: el build calcula un `buildId` (hash del shell, el
 manifest y los iconos; reproducible entre ejecuciones) y lo usa para versionar

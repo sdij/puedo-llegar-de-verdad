@@ -23,6 +23,10 @@ test("build estático con rutas relativas para subruta de GitHub Pages", async (
   assert.match(js, /data\/current\//);
   assert.match(js, /src\/share\.mjs/);
   assert.match(js, /retry-load/);
+  const css = await readFile(path.join(out, "styles.css"), "utf8");
+  assert.match(css, /prefers-color-scheme:\s*dark/);
+  assert.match(css, /@media print/);
+  assert.match(html, /id="t-dur"[^>]*max="720"/);
   const sw = await readFile(path.join(out, "sw.js"), "utf8");
   assert.doesNotMatch(sw, /__BUILD_VERSION__/);
   assert.match(sw, /puedo-llegar-/);

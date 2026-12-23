@@ -29,7 +29,7 @@ if (!["transporte", "salud", "cuidados"].includes(layer)) {
 try {
   const report = await runUpdate({ root, layer, candidateDir, dryRun, reportPath });
   console.log(JSON.stringify(report, null, 2));
-  process.exit(report.failures.length && !report.changes.some((c) => c.from) ? 1 : 0);
+  process.exit(report.failures.length ? 1 : 0);
 } catch (e) {
   console.error(String(e?.stack ?? e));
   process.exit(1);

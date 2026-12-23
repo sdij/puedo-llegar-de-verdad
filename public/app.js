@@ -38,16 +38,21 @@ function clearHash() {
   history.replaceState(null, "", location.pathname + location.search);
 }
 
+function controlValue(id) {
+  const el = $(id);
+  return el.type === "checkbox" ? (el.checked ? "1" : "0") : el.value;
+}
+
 function syncHashFromControls() {
-  const values = Object.fromEntries(SHARE_FIELDS.map(([, id]) => [id, $(id).value]));
+  const values = Object.fromEntries(SHARE_FIELDS.map(([, id]) => [id, controlValue(id)]));
   history.replaceState(null, "", `#${buildShareParams(values).toString()}`);
 }
 
 function applyControlsFromHash() {
   const params = new URLSearchParams(location.hash.slice(1));
-  if (![...params.keys()].length) return false;
-  applyShareParams(params, (id) => $(id));
-  return true;
+  if (![...params.keys()].length) return null;
+  const applied = applyShareParams(params, (id) => $(id));
+  return applied.length ? applied : null;
 }
 
 async function copyToClipboard(text) {
@@ -92,11 +97,12 @@ function requireData() {
   return data;
 }
 
-function numberInput(id, label, min) {
+function numberInput(id, label, min, max) {
   const raw = $(id).value.trim();
   if (raw === "") throw new Error(`Indica ${label}.`);
   const value = Number(raw);
   if (!Number.isFinite(value) || value < min) throw new Error(`${label} debe ser un número mayor o igual que ${min}.`);
+  if (value > max) throw new Error(`${label} no puede superar ${max}.`);
   return value;
 }
 
@@ -104,15 +110,16 @@ async function load() {
   const [manifest, transporte, salud, cuidados] = await Promise.all(
     ["manifest", "transporte", "salud", "cuidados"].map(async (n) => {
       const r = await fetch(`data/current/${n}.json`, { cache: "no-cache" });
-      if (!r.ok) throw new Error(n);
-      return r.json();
+      if (!r.ok) throw new Error(`${n}.json: HTTP ${r.status}`);
+      return r.json().catch(() => { throw new Error(`${n}.json: JSON inválido`); });
     }));
   data = { manifest, transporte, salud, cuidados };
   const L = manifest.layers;
   const stale = Object.entries(L).filter(([, v]) => v.stale);
+  const staleText = stale.map(([k, v]) => `${k}${v.staleReason ? ` (${v.staleReason})` : ""}`).join("; ");
   $("freshness").innerHTML =
     `Datos: Transporte ${esc(L.transporte.checkedOn)} · Salud corte ${esc(L.salud.cut)} · Cuidados ${esc(L.cuidados.cut)}` +
-    (stale.length ? `<br><strong>Actualización pendiente en ${esc(stale.map(([k]) => k).join(", "))}:</strong> se muestra la última versión verificada.` : "");
+    (stale.length ? `<br><strong>Actualización pendiente:</strong> ${esc(staleText)}. Se muestra la última versión verificada.` : "");
   $("freshness").classList.toggle("warn", stale.length > 0);
   $("sources").textContent = `Fuentes: ${L.transporte.source}; ${L.salud.source}; ${L.cuidados.source}. Versión de datos ${manifest.version}.`;
   const origins = Object.entries(transporte.origins);
@@ -162,8 +169,8 @@ $("t-go").addEventListener("click", () => {
   try {
     const r = planTransport(requireData(), { origin: $("t-origin").value, destination: $("t-dest").value,
       dayType: $("t-day").value, season: $("t-season").value, arriveBy: $("t-time").value,
-      durationMin: numberInput("t-dur", "la duración de la cita", 5),
-      marginMin: numberInput("t-margin", "el margen", 0) });
+      durationMin: numberInput("t-dur", "la duración de la cita", 5, 720),
+      marginMin: numberInput("t-margin", "el margen", 0, 240) });
     const back = !r.firstReturn.available
       ? "Sin vuelta verificada tras la cita."
       : r.firstReturn.estimated
@@ -190,6 +197,7 @@ $("t-go").addEventListener("click", () => {
 $("s-go").addEventListener("click", () => {
   try {
     const rows = rankHealth(requireData(), { origin: $("s-origin").value, healthCase: $("s-case").value, preference: $("s-pref").value });
+    syncHashFromControls();
     $("s-out").innerHTML = rows.length
       ? `<ol>${rows.map((r) => `<li><strong>${esc(r.hospitalName)}</strong> — puntuación ${esc(r.score)}
         (demora media ${esc(r.meanWaitDays)} días, ${esc(r.patients)} pacientes; viaje ≈${esc(r.oneWayMin)} min, ${esc(r.transfers)} transbordo(s)${r.status === "verificado-poco-razonable" ? "; poco razonable" : ""}${confidenceNote(r)})<br><span class="note">${esc(r.route)}</span></li>`).join("")}</ol>`
@@ -204,6 +212,7 @@ $("c-go").addEventListener("click", () => {
     const r = carePlan(requireData(), { origin: $("c-origin").value, phase: $("c-phase").value,
       grade: $("c-grade").value, livesAlone: $("c-alone").checked,
       preference: $("c-pref")?.value ?? "no-sabe" });
+    syncHashFromControls();
     const amountLabels = { pevsSad: "PEVS ayuda a domicilio", pevsResidencia: "PEVS residencia",
       pevsCentroDia: "PEVS centro de día", pecef: "PECEF", peap: "PEAP" };
     const amountLines = Object.entries(r.amounts ?? {}).flatMap(([key, byGrade]) =>
@@ -271,12 +280,16 @@ for (const [, id] of SHARE_FIELDS) $(id).addEventListener("change", syncHashFrom
 // Arranque secuencial: los selects se pueblan en load(), así que el hash
 // compartido solo puede restaurarse después (antes, la carrera dejaba los
 // selects con valores por defecto). Si falla, «Reintentar» reejecuta start().
-function showLoadError() {
+function showLoadError(error) {
   setControlsDisabled(true);
-  $("freshness").innerHTML = `No se pudieron cargar los datos. <button type="button" id="retry-load">Reintentar</button>`;
+  const detail = error?.message ? ` (${esc(error.message)})` : "";
+  $("freshness").innerHTML = `No se pudieron cargar los datos${detail}. <button type="button" id="retry-load">Reintentar</button>`;
   $("freshness").classList.add("warn");
   $("retry-load").addEventListener("click", () => { $("retry-load").disabled = true; start(); });
 }
+
+const TAB_FOR_PREFIX = [["t-", "tab-btn-transporte"], ["s-", "tab-btn-salud"], ["c-", "tab-btn-cuidados"]];
+const GO_FOR_PREFIX = [["t-", "t-go"], ["s-", "s-go"], ["c-", "c-go"]];
 
 async function start() {
   try {
@@ -284,9 +297,15 @@ async function start() {
     $("freshness").textContent = "Cargando fechas de los datos…";
     await load();
     setControlsDisabled(false);
-    if (applyControlsFromHash()) $("t-go").click();
-  } catch {
-    showLoadError();
+    const applied = applyControlsFromHash();
+    if (applied) {
+      const tab = TAB_FOR_PREFIX.find(([prefix]) => applied.some((id) => id.startsWith(prefix)));
+      if (tab) $(tab[1]).click();
+      for (const [prefix, id] of GO_FOR_PREFIX)
+        if (applied.some((field) => field.startsWith(prefix))) $(id).click();
+    }
+  } catch (e) {
+    showLoadError(e);
   }
 }
 

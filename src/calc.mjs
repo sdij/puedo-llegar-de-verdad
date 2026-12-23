@@ -46,7 +46,7 @@ function travelTemplate(t, origin, hospital) {
     transfers: best.transfers, criticalGapMin: best.gap ?? 45,
     criticalText: "El enlace o la frecuencia del tramo principal manda; confirma en CRTM.",
     arrivalStop: "Parada del hospital (verifica la exacta en CRTM)", walkMin: 5,
-    status: hasRoute ? (oneWay > 120 || best.transfers >= 3 ? "verificado-poco-razonable" : "verificado") : "por-verificar",
+    status: hasRoute ? (oneWay > 120 || best.transfers >= 3 ? "verificado-poco-razonable" : "estimado") : "por-verificar",
     travelConfidence: hasRoute ? "estimado" : "por-verificar",
     uncertaintyDays: best.uncertainty ?? 0.5, firstArrivalText: "Por verificar en CRTM",
     lastReturnText: "Por verificar en CRTM", forTenText: "" };
@@ -109,8 +109,8 @@ function validateTransportInput(data, t, { origin, destination, dayType, arriveB
   }
   if (!["laborable", "sabado", "domingo"].includes(dayType)) throw new Error(`Día no válido: ${dayType}`);
   if (!SEASONS.includes(season)) throw new Error(`Temporada no válida: ${season}. Usa oct-jun, jul-sep o agosto.`);
-  if (!Number.isFinite(durationMin) || durationMin < 0) throw new Error("La duración de la cita debe ser un número positivo.");
-  if (!Number.isFinite(marginMin) || marginMin < 0) throw new Error("El margen debe ser un número positivo.");
+  if (!Number.isFinite(durationMin) || durationMin < 5 || durationMin > 720) throw new Error("La duración de la cita debe estar entre 5 y 720 minutos.");
+  if (!Number.isFinite(marginMin) || marginMin < 0 || marginMin > 240) throw new Error("El margen debe estar entre 0 y 240 minutos.");
   return parseTime(arriveBy);
 }
 
@@ -126,7 +126,7 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
         criticalGapMin: interchange.criticalGapMin ?? 45,
         criticalText: "Confirma frecuencia y última vuelta en CRTM.",
         arrivalStop: t.interchanges[destination]?.detail ?? destination, walkMin: 0,
-        status: "verificado", travelConfidence: "estimado", uncertaintyDays: 0.5, lastReturnText: "Por verificar en CRTM" };
+        status: "estimado", travelConfidence: "estimado", uncertaintyDays: 0.5, lastReturnText: "Por verificar en CRTM" };
   const holidayNotice = t.notices?.holidays;
   const cutoff = target - marginMin;
   const deps = knownDepartures(t, origin, destination, dayType, season, tpl);

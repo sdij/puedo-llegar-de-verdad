@@ -1,17 +1,32 @@
-:root{--bg:#f7f5ef;--card:#fff;--ink:#17211a;--accent:#14532d;--warn:#fff3cd;--line:#d8d2c4}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:18px;line-height:1.45}
-header,main,footer{max-width:44rem;margin:0 auto;padding:1rem}h1{font-size:2rem;margin:.5rem 0}.sub{color:#445}
-.banner{background:#e7f2e7;border:1px solid var(--accent);border-radius:.75rem;padding:.75rem}
-.banner.warn{background:var(--warn);border-color:#b58900}
+:root{--bg:#f7f5ef;--card:#fff;--ink:#17211a;--muted:#445a4c;--line:#d8d2c4;--accent:#14532d;--accent-ink:#fff;--link:#14532d;--ok-bg:#e7f2e7;--ok-line:#14532d;--ok-ink:#14532d;--warn-bg:#fff3cd;--warn-line:#b58900;--warn-ink:#8a6100;--bad-bg:#fbe9e9;--bad-line:#8a1c1c;--bad-ink:#8a1c1c;--banner-bg:#e7f2e7;--banner-line:#14532d;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#101411;--card:#1a1f1b;--ink:#e8efe9;--muted:#b3c0b5;--line:#333d36;--accent:#2e7d52;--accent-ink:#fff;--link:#8fd3ab;--ok-bg:#163022;--ok-line:#4fa97a;--ok-ink:#a7e3bd;--warn-bg:#332a10;--warn-line:#d4a72c;--warn-ink:#f0cf7a;--bad-bg:#3a1a1a;--bad-line:#e08b8b;--bad-ink:#ffb3b3;--banner-bg:#163022;--banner-line:#4fa97a}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:18px;line-height:1.45}
+a{color:var(--link)}
+header,main,footer{max-width:44rem;margin:0 auto;padding:1rem}h1{font-size:2rem;margin:.5rem 0}.sub{color:var(--muted)}
+.banner{background:var(--banner-bg);border:1px solid var(--banner-line);border-radius:.75rem;padding:.75rem}
+.banner.warn{background:var(--warn-bg);border-color:var(--warn-line)}
 nav{display:flex;gap:.5rem;max-width:44rem;margin:0 auto;padding:0 1rem}
-button,select,input{font:inherit;min-height:2.9rem;border-radius:.6rem;border:1px solid var(--line);padding:.5rem .7rem;background:var(--card)}
-.tab{flex:1}.tab.active{background:var(--accent);color:#fff;font-weight:700}
+button,select,input{font:inherit;min-height:2.9rem;border-radius:.6rem;border:1px solid var(--line);padding:.5rem .7rem;background:var(--card);color:var(--ink)}
+.tab{flex:1}.tab.active{background:var(--accent);color:var(--accent-ink);font-weight:700}
 section{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1rem;margin-top:1rem;display:grid;gap:.8rem}
 label{display:grid;gap:.3rem;font-weight:600}.check{display:flex;align-items:center;gap:.6rem}
-.primary{background:var(--accent);color:#fff;font-weight:700;border:0}
+.primary{background:var(--accent);color:var(--accent-ink);font-weight:700;border:0}
 .clear{font-weight:600}
-.out:empty{display:none}.note{color:#445;font-size:.95rem}.out .warn{color:#8a1c1c;font-weight:600}footer{color:#445;font-size:.95rem}
-.out.verdict-ok{border-left:6px solid var(--accent);background:#e7f2e7}.out.verdict-ok h2{color:var(--accent)}
-.out.verdict-warn{border-left:6px solid #b58900;background:var(--warn)}.out.verdict-warn h2{color:#8a6100}
-.out.verdict-bad{border-left:6px solid #8a1c1c;background:#fbe9e9}.out.verdict-bad h2{color:#8a1c1c}
+.out:empty{display:none}.note{color:var(--muted);font-size:.95rem}.out .warn{color:var(--bad-ink);font-weight:600}footer{color:var(--muted);font-size:.95rem}
+.out.verdict-ok{border-left:6px solid var(--ok-line);background:var(--ok-bg)}.out.verdict-ok h2{color:var(--ok-ink)}
+.out.verdict-warn{border-left:6px solid var(--warn-line);background:var(--warn-bg)}.out.verdict-warn h2{color:var(--warn-ink)}
+.out.verdict-bad{border-left:6px solid var(--bad-line);background:var(--bad-bg)}.out.verdict-bad h2{color:var(--bad-ink)}
 .share{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.8rem}.share button{background:var(--card);font-weight:600}
+@media print{
+  body{background:#fff;color:#000;font-size:12pt}
+  header,main,footer{max-width:none;padding:0}
+  nav,label,.primary,.clear,.share,.banner{display:none!important}
+  section{border:0;padding:0;background:#fff}
+  .out{background:#fff!important;border-left:3px solid #000!important}
+  .out h2{color:#000!important}
+  .note,footer,.sub{color:#000}
+  details,details>*{display:block}
+  a{color:#000}
+  a[href^="http"]::after{content:" (" attr(href) ")";font-size:.85em}
+}
