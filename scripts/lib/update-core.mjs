@@ -154,7 +154,7 @@ export async function runUpdate({
     const urls = sourceUrls(src, transporte);
     for (const url of urls) {
       const prev = state.sources[url];
-      const headers = { "user-agent": "puedo-llegar-beta/1.0 (actualizacion datos abiertos)" };
+      const headers = { "user-agent": "Mozilla/5.0 (compatible; puedo-llegar-beta/1.0; +https://github.com/sdij/puedo-llegar-de-verdad)" };
       if (prev?.etag) headers["if-none-match"] = prev.etag;
       if (prev?.lastModified) headers["if-modified-since"] = prev.lastModified;
       try {

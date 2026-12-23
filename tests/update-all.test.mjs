@@ -16,6 +16,8 @@ async function makeRoot() {
   await rm(path.join(dir, "data/quarantine"), { recursive: true, force: true });
   const manifestPath = path.join(dir, "data/current/manifest.json");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  manifest.version = "2026-12-22";
+  manifest.generatedAt = "2026-12-22";
   manifest.status = "ok";
   for (const layer of Object.values(manifest.layers)) {
     layer.stale = false;
