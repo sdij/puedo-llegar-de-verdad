@@ -1,0 +1,4 @@
+{
+  "transporte": { "origins": 10 },
+  "salud": { "cases": 8, "hospitals": 12 }
+}

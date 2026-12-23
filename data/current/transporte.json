@@ -14,6 +14,18 @@
       "validFrom": "2026-12-21"
     }
   },
+  "defaults": {
+    "moncloaCercedaRideMin": 58,
+    "defaultWalkMin": 7,
+    "unverifiedOneWayMin": 150,
+    "directPreferenceMin": 10,
+    "laPazArrivalAdjustMin": 6,
+    "interchangeTemplate": {
+      "oneWayMin": 60,
+      "oneWayRange": [50, 75],
+      "criticalGapMin": 45
+    }
+  },
   "origins": {
     "cerceda": {
       "name": "Cerceda",

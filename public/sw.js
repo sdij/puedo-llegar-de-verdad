@@ -2,9 +2,17 @@
 const BUILD_VERSION = "__BUILD_VERSION__";
 const CACHE_PREFIX = "puedo-llegar-";
 const CACHE = CACHE_PREFIX + (/^[a-zA-Z0-9._-]+$/.test(BUILD_VERSION) ? BUILD_VERSION : "dev");
+// Shell de la app precacheado en la instalación: la primera visita sin conexión
+// también funciona. Los JSON de datos NO se precachean: siempre red primero.
+const SHELL_PATHS = ["index.html", "app.js", "styles.css", "src/calc.mjs", "src/share.mjs", "manifest.webmanifest", "icon.svg"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(SHELL_PATHS.map((p) =>
+      cache.add(new URL(p, self.registration.scope).href).catch(() => {})));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {

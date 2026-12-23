@@ -40,7 +40,10 @@ export function buildPromotedManifest(currentManifest, layer, layerMeta, now = n
   }
   const date = String(now).slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    next.version = date;
+    // Versión única por día: si ya hubo una promoción hoy, se numera (.2, .3…)
+    // para que la caché del service worker cambie en cada promoción.
+    const prev = /^(\d{4}-\d{2}-\d{2})(?:\.(\d+))?$/.exec(String(currentManifest?.version ?? ""));
+    next.version = prev && prev[1] === date ? `${date}.${Number(prev[2] ?? 1) + 1}` : date;
     next.generatedAt = date;
   }
   return next;
@@ -113,6 +116,16 @@ export async function runUpdate({
 }) {
   if (!VALID_LAYERS.includes(layer)) throw new Error(`Capa no válida: ${layer}`);
 
+  // Recuperación ante corte: si una promoción murió entre renames, data/current
+  // puede faltar y current.old conserva la versión buena; se restaura antes de leer.
+  const currentDir = path.join(root, "data/current");
+  const oldDir = path.join(root, "data/current.old");
+  let recovered = false;
+  if (!existsSync(currentDir) && existsSync(oldDir)) {
+    await rename(oldDir, currentDir);
+    recovered = true;
+  }
+
   const config = await readJson(path.join(root, "config/sources.json"));
   const sources = config.sources.filter((s) => s.layer === layer);
   const statePath = path.join(root, "data/state.json");
@@ -131,6 +144,7 @@ export async function runUpdate({
     promoted: false,
     quarantined: false,
     normative: false,
+    recovered,
     outcome: null,
   };
   const changedSourceIds = new Set();
@@ -164,22 +178,31 @@ export async function runUpdate({
     }
   }
 
-  if (report.failures.length === 0) {
-    for (const item of fetched) {
-      if (item.notModified) {
-        state.sources[item.url] = { ...item.prev, etag: item.etag ?? item.prev.etag ?? null, checkedAt: now };
-        continue;
-      }
-      const hash = createHash("sha256").update(semanticPayload(item.buf, item.contentType)).digest("hex");
-      const prev = item.prev;
-      const changed = prev && prev.sha256 !== hash;
-      state.sources[item.url] = {
-        sha256: hash,
-        etag: item.etag,
-        lastModified: item.lastModified ?? prev?.lastModified ?? null,
-        size: item.buf.length,
-        checkedAt: now,
-      };
+  // Estado por-URL: las fuentes sanas refrescan su validador aunque otra haya
+  // fallado. Con cobertura incompleta no se reportan cambios parciales ni se
+  // avanza el hash de lo que cambió: la línea buena se re-detecta entera en la
+  // próxima comprobación (si no, el cambio se perdería en silencio).
+  const completeCoverage = report.failures.length === 0;
+  for (const item of fetched) {
+    if (item.notModified) {
+      state.sources[item.url] = { ...item.prev, etag: item.etag ?? item.prev.etag ?? null, checkedAt: now };
+      continue;
+    }
+    const hash = createHash("sha256").update(semanticPayload(item.buf, item.contentType)).digest("hex");
+    const prev = item.prev;
+    const changed = prev && prev.sha256 !== hash;
+    if (changed && !completeCoverage) {
+      state.sources[item.url] = { ...prev, checkedAt: now };
+      continue;
+    }
+    state.sources[item.url] = {
+      sha256: hash,
+      etag: item.etag,
+      lastModified: item.lastModified ?? prev?.lastModified ?? null,
+      size: item.buf.length,
+      checkedAt: now,
+    };
+    if (completeCoverage) {
       if (changed) {
         report.changes.push({ url: item.url, source: item.src.id, from: prev.sha256, to: hash });
         changedSourceIds.add(item.src.id);
@@ -226,7 +249,6 @@ export async function runUpdate({
             report.wouldPromote = true;
           } else {
             const backup = path.join(root, "data/versions", `backup-${now.slice(0, 10)}-${layer}`);
-            const currentDir = path.join(root, "data/current");
             const tmp = path.join(root, "data/.current.tmp");
             const fresh = path.join(root, "data/current.new");
             const old = path.join(root, "data/current.old");
@@ -282,7 +304,7 @@ export async function runUpdate({
       await mkdir(dir, { recursive: true });
       await writeFile(path.join(dir, `${layer}-${now.slice(0, 10)}.json`), JSON.stringify(report, null, 2));
     }
-    if (report.promoted || report.outcome === "first-check") {
+    if (report.promoted || report.outcome === "first-check" || report.failures.length > 0) {
       state.updatedAt = now;
       await writeFile(statePath, JSON.stringify(state, null, 2));
     }

@@ -28,6 +28,13 @@ workflow de despliegue.
   (listas a 30-11-2026). Los avisos legales y fechados viven en
   `notices` dentro de cada capa JSON con `source`, `url`, `dataDate` y
   `validFrom`. Fuentes y licencias en `docs/FUENTES.md`.
+- Los ajustables del motor viven en los datos, no en el código: tiempos de
+  trayecto y plantillas de estimación en `transporte.json > defaults`, y
+  pueblos cercanos por origen en `cuidados.json > nearbyTowns`. Se editan a
+  mano y pasan por la misma validación (un candidato que los toque queda en
+  cuarentena en Cuidados; en Transporte toda promoción ya es revisión humana).
+- La cobertura esperada (orígenes, casos, hospitales) se declara en
+  `config/coverage.json` y la aplica `scripts/validate.mjs`.
 
 ### Workflows
 
@@ -46,7 +53,11 @@ Resultados posibles de una comprobación:
   otro despliegue (con reintentos de push y rebase si main avanzó), y
   despliegue a Pages una sola vez desde este workflow. La promoción es
   atómica con rollback, copia solo la capa validada y reconstruye el manifest
-  desde la versión actual sin confiar en el manifest candidato.
+  desde la versión actual sin confiar en el manifest candidato; la versión se
+  numera (`.2`, `.3`…) si ya hubo una promoción ese día, para que la caché del
+  service worker cambie en cada promoción. Si una promoción muere a medias y
+  falta `data/current`, la siguiente ejecución restaura `data/current.old`
+  automáticamente antes de leer.
 - **Cuarentena, candado normativo o fuente caída:** no se promueven datos; se
   marca la capa como `stale` en `data/current/manifest.json` (solo metadatos,
   sin tocar el JSON bueno) y se commitea ese aviso para que la web lo muestre.
@@ -134,6 +145,11 @@ Cerceda con Villalba primero (25,6); Cuidados sin solicitar viviendo sola
 municipio cercano, cuantías y horas); pipeline con `fetch` simulado en
 directorios temporales (first-check, no-change, cuarentena, stale, dry-run,
 promoción de listas, bloqueo normativo y manifest candidato no confiable);
+enlaces compartibles restaurados sin romper el arranque (selects, hora y
+números validados); versión de datos secuencial cuando hay dos promociones
+el mismo día; recuperación de `data/current` desde `current.old` si una
+promoción murió a medias; fallo parcial de fuente que no pierde cambios
+pendientes; `nearbyTowns` y `defaults` que gobiernan cálculo desde los datos;
 build con rutas relativas y service worker versionado para subruta de Pages.
 
 Para promover un candidato extraído a mano en local:

@@ -19,7 +19,7 @@ async function serve(res, file, cache = "no-cache") {
     res.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
       "cache-control": cache, "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
-      "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" });
+      "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" });
     res.end(body);
   } catch { res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }); res.end("No encontrado"); }
 }
@@ -48,7 +48,11 @@ const server = createServer(async (req, res) => {
     }
     return serve(res, path.join(root, "data/current", name));
   }
-  if (p === "/src/calc.mjs") return serve(res, path.join(root, "src/calc.mjs"));
+  if (p.startsWith("/src/")) {
+    const name = path.basename(p);
+    if (!["calc.mjs", "share.mjs"].includes(name)) { res.writeHead(404); return res.end("No encontrado"); }
+    return serve(res, path.join(root, "src", name));
+  }
   const file = p === "/" ? "index.html" : p.slice(1);
   if (file.includes("..")) { res.writeHead(400); return res.end("Petición inválida"); }
   return serve(res, path.join(root, "public", file));

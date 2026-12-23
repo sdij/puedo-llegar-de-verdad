@@ -41,7 +41,7 @@ function travelTemplate(t, origin, hospital) {
   }
   options.sort((a, b) => a.min - b.min);
   const hasRoute = options.length > 0;
-  const best = options[0] ?? { min: 150, transfers: 3, route: "Ruta por verificar", gap: 60, uncertainty: 1 };
+  const best = options[0] ?? { min: t.defaults?.unverifiedOneWayMin ?? 150, transfers: 3, route: "Ruta por verificar", gap: 60, uncertainty: 1 };
   const oneWay = Math.max(10, best.min);
   return { route: best.route, oneWayMin: oneWay, oneWayRange: [Math.round(oneWay * 0.9), Math.round(oneWay * 1.15)],
     transfers: best.transfers, criticalGapMin: best.gap ?? 45,
@@ -55,28 +55,33 @@ function travelTemplate(t, origin, hospital) {
 
 function knownDepartures(t, origin, destination, dayType, season, tpl) {
   // Expediciones concretas verificadas en la beta para los corredores clave.
+  const rideMin = t.defaults?.moncloaCercedaRideMin ?? 58;
+  const defaultWalk = t.defaults?.defaultWalkMin ?? 7;
   if (origin === "cerceda" && (destination === "fjd" || destination === "clinico" || destination === "moncloa")) {
     const key = dayType === "laborable" ? `laborable:${season}` : dayType;
-    const walk = destination === "moncloa" ? 0 : (tpl.walkMin ?? 7);
-    const a = (t.schedules.cercedaMoncloa672[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + 58 + walk }));
-    const b = (t.schedules.cercedaMoncloa672A[key] ?? []).map((dep) => ({ line: "672A", dep, arr: dep + 58 + walk }));
+    const walk = destination === "moncloa" ? 0 : (tpl.walkMin ?? defaultWalk);
+    const a = (t.schedules.cercedaMoncloa672[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + rideMin + walk }));
+    const b = (t.schedules.cercedaMoncloa672A[key] ?? []).map((dep) => ({ line: "672A", dep, arr: dep + rideMin + walk }));
     return [...a, ...b].sort((x, y) => x.dep - y.dep);
   }
   if (origin === "colmenar-viejo" && (destination === "la-paz" || destination === "plaza-castilla")) {
     const table = t.schedules.matrixLines["726H2"]?.[dayType === "laborable" ? "laborable" : "finde"] ?? "";
+    const laPazAdjust = t.defaults?.laPazArrivalAdjustMin ?? 6;
     return table.split(";").map((row) => row.split(",")).filter((c) => c[1] && c[1] !== "-" && c[0] !== "-")
-      .map((c) => ({ line: "726", dep: parseTime(c[1]), arr: parseTime(c[0]) - (destination === "la-paz" ? 6 : 0) }))
+      .map((c) => ({ line: "726", dep: parseTime(c[1]), arr: parseTime(c[0]) - (destination === "la-paz" ? laPazAdjust : 0) }))
       .sort((x, y) => x.dep - y.dep);
   }
   return null;
 }
 
 function knownReturnDepartures(t, origin, destination, dayType, season, tpl) {
+  const rideMin = t.defaults?.moncloaCercedaRideMin ?? 58;
+  const defaultWalk = t.defaults?.defaultWalkMin ?? 7;
   if (origin === "cerceda" && (destination === "fjd" || destination === "clinico" || destination === "moncloa")) {
     const key = dayType === "laborable" ? `laborable:${season}` : dayType;
-    const walk = destination === "moncloa" ? 0 : (tpl.walkMin ?? 7);
-    const a = (t.schedules.moncloaCerceda672?.[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + 58, readyMin: walk }));
-    const b = (t.schedules.moncloaCerceda672A?.[key] ?? []).map((dep) => ({ line: "672A", dep, arr: dep + 58, readyMin: walk }));
+    const walk = destination === "moncloa" ? 0 : (tpl.walkMin ?? defaultWalk);
+    const a = (t.schedules.moncloaCerceda672?.[key] ?? []).map((dep) => ({ line: "672", dep, arr: dep + rideMin, readyMin: walk }));
+    const b = (t.schedules.moncloaCerceda672A?.[key] ?? []).map((dep) => ({ line: "672A", dep, arr: dep + rideMin, readyMin: walk }));
     return [...a, ...b].sort((x, y) => x.dep - y.dep);
   }
   return null;
@@ -102,9 +107,11 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
   const t = data.transporte;
   const target = validateTransportInput(data, t, { origin, destination, dayType, arriveBy, durationMin, marginMin, season });
   const isHospital = Boolean(data.salud.hospitals[destination]);
+  const interchange = t.defaults?.interchangeTemplate ?? {};
   const tpl = isHospital ? travelTemplate(t, origin, destination)
     : { route: t.originLines[origin]?.[destination] ?? "Ruta por verificar",
-        oneWayMin: 60, oneWayRange: [50, 75], transfers: 0, criticalGapMin: 45,
+        oneWayMin: interchange.oneWayMin ?? 60, oneWayRange: interchange.oneWayRange ?? [50, 75], transfers: 0,
+        criticalGapMin: interchange.criticalGapMin ?? 45,
         criticalText: "Confirma frecuencia y última vuelta en CRTM.",
         arrivalStop: t.interchanges[destination]?.detail ?? destination, walkMin: 0,
         status: "verificado", travelConfidence: "estimado", uncertaintyDays: 0.5, lastReturnText: "Por verificar en CRTM" };
@@ -120,7 +127,8 @@ export function planTransport(data, { origin = "cerceda", destination, dayType =
     exact = Boolean(recommended);
     // Si un directo (672A) sale casi a la vez que la última opción, se prefiere:
     // menos paradas y más colchón, como recomendaba la beta verificada.
-    const direct = ok.filter((d) => /A$/.test(d.line) && recommended && recommended.dep - d.dep <= 10);
+    const directWindow = t.defaults?.directPreferenceMin ?? 10;
+    const direct = ok.filter((d) => /A$/.test(d.line) && recommended && recommended.dep - d.dep <= directWindow);
     if (direct.length) recommended = direct[direct.length - 1];
     if (!recommended) recommended = deps[0];
   } else {
@@ -210,19 +218,6 @@ export function rankHealth(data, { origin = "cerceda", healthCase = "traumatolog
   }).sort((a, b) => a.score - b.score);
 }
 
-const NEARBY_CENTERS = {
-  cerceda: ["Collado Villalba", "Moralzarzal", "Colmenar Viejo"],
-  "el-boalo": ["Collado Villalba", "Moralzarzal", "Colmenar Viejo"],
-  mataelpino: ["Collado Villalba", "Moralzarzal", "Colmenar Viejo"],
-  moralzarzal: ["Moralzarzal", "Collado Villalba"],
-  "collado-villalba": ["Collado Villalba", "Moralzarzal"],
-  "manzanares-el-real": ["Colmenar Viejo", "Collado Villalba"],
-  "soto-del-real": ["Colmenar Viejo", "Collado Villalba"],
-  "colmenar-viejo": ["Colmenar Viejo", "Collado Villalba"],
-  alpedrete: ["Guadarrama", "Collado Villalba"],
-  guadarrama: ["Guadarrama", "Collado Villalba"],
-};
-
 const CARE_PHASES = ["sin-solicitar", "solicitado", "valorado"];
 const CARE_GRADES = ["desconocido", "I", "II", "III", "III+"];
 const CARE_PREFERENCES = ["no-sabe", "cerca", "publica"];
@@ -250,7 +245,7 @@ export function carePlan(data, { origin = "cerceda", phase = "sin-solicitar", gr
     steps.push("Si la situación empeora, pide revisión de grado sin esperar a la revisión ordinaria.");
   }
   if (!knownGrade && phase !== "sin-solicitar") steps.push("Si aún no tienes grado reconocido, pide que te confirmen por escrito el estado del expediente.");
-  const nearby = NEARBY_CENTERS[origin] ?? [];
+  const nearby = data.cuidados.nearbyTowns?.[origin] ?? [];
   let centers = data.cuidados.centers.filter((c) => nearby.includes(c.town));
   if (preference === "cerca") {
     centers = [...centers].sort((a, b) => (a.travelStatus === "corredor-verificado" ? 0 : 1) - (b.travelStatus === "corredor-verificado" ? 0 : 1));

@@ -100,11 +100,12 @@ jobs:
           set -euo pipefail
           echo "deploy=false" >> "$GITHUB_OUTPUT"
           deploy=false
+          # npm test ya ejercita validate+build (build.test.mjs); el despliegue
+          # reconstruye dist/ desde cero, así que aquí no hace falta npm run build.
+          npm run validate
           if [ "$PROMOTED" = "true" ]; then
             npm test
-            npm run build
           else
-            npm run validate
             # El changelog solo se versiona en promociones. En cuarentena el
             # detalle queda en el artefacto y en la issue; no commiteamos estado.
             git checkout -- data/changelog.json 2>/dev/null || true

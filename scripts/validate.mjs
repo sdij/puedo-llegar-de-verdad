@@ -8,6 +8,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dir = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, "data/current");
 const errors = [];
 const read = async (n) => JSON.parse(await readFile(path.join(dir, n), "utf8"));
+
+// Cobertura esperada configurable (config/coverage.json); sin archivo, valores por defecto.
+const EXPECTED = { origins: 10, cases: 8, hospitals: 12 };
+try {
+  const coverage = JSON.parse(await readFile(path.join(root, "config/coverage.json"), "utf8"));
+  if (Number.isInteger(coverage?.transporte?.origins)) EXPECTED.origins = coverage.transporte.origins;
+  if (Number.isInteger(coverage?.salud?.cases)) EXPECTED.cases = coverage.salud.cases;
+  if (Number.isInteger(coverage?.salud?.hospitals)) EXPECTED.hospitals = coverage.salud.hospitals;
+} catch { /* sin configuración: se usan los valores por defecto */ }
 const manifest = await read("manifest.json").catch((e) => { errors.push(`manifest: ${e.message}`); return null; });
 const t = await read("transporte.json").catch((e) => { errors.push(`transporte: ${e.message}`); return null; });
 const s = await read("salud.json").catch((e) => { errors.push(`salud: ${e.message}`); return null; });
@@ -73,7 +82,8 @@ const checkScheduleTable = (label, table, requiredKeys = []) => {
 
 if (manifest) {
   if (!["ok", "stale"].includes(manifest.status)) errors.push("manifest: status inválido");
-  if (!isDate(manifest.version)) errors.push("manifest: version inválida");
+  const versionMatch = typeof manifest.version === "string" ? /^(\d{4}-\d{2}-\d{2})(?:\.(\d+))?$/.exec(manifest.version) : null;
+  if (!versionMatch || !isDate(versionMatch[1])) errors.push("manifest: version inválida");
   if (manifest.generatedAt !== undefined && !isDate(manifest.generatedAt)) errors.push("manifest: generatedAt inválida");
   for (const layer of ["transporte", "salud", "cuidados"]) {
     const l = manifest.layers?.[layer];
@@ -90,7 +100,7 @@ if (manifest) {
 if (t) {
   checkMeta("transporte", t.meta);
   checkNotice("transporte.notices.holidays", t.notices?.holidays);
-  if (!isObj(t.origins) || Object.keys(t.origins).length !== 10) errors.push("transporte: deben ser 10 orígenes");
+  if (!isObj(t.origins) || Object.keys(t.origins).length !== EXPECTED.origins) errors.push(`transporte: deben ser ${EXPECTED.origins} orígenes`);
   else {
     for (const [id, origin] of Object.entries(t.origins)) {
       if (!isObj(origin) || !isText(origin.name) || !isText(origin.municipality) || !Array.isArray(origin.destinations) || !origin.destinations.length)
@@ -194,17 +204,33 @@ if (t) {
       || !["verificado", "verificado-poco-razonable"].includes(v.status))
       errors.push(`transporte.cercedaHospitalTravel.${hospital}: estructura inválida`);
   }
+  if (t.defaults !== undefined) {
+    const d = t.defaults;
+    if (!isObj(d)) errors.push("transporte.defaults: debe ser objeto");
+    else {
+      for (const [key, min, max] of [["moncloaCercedaRideMin", 1, 300], ["defaultWalkMin", 0, 60],
+        ["unverifiedOneWayMin", 1, 600], ["directPreferenceMin", 0, 120], ["laPazArrivalAdjustMin", -60, 60]]) {
+        if (d[key] !== undefined && !isNum(d[key], min, max)) errors.push(`transporte.defaults.${key}: fuera de rango`);
+      }
+      if (d.interchangeTemplate !== undefined) {
+        const it = d.interchangeTemplate;
+        if (!isObj(it) || !isNum(it.oneWayMin, 1, 600) || !Array.isArray(it.oneWayRange) || it.oneWayRange.length !== 2
+          || !isNum(it.oneWayRange[0], 0) || !isNum(it.oneWayRange[1], 0) || it.oneWayRange[0] > it.oneWayRange[1]
+          || !isNum(it.criticalGapMin, 0, 240)) errors.push("transporte.defaults.interchangeTemplate: estructura inválida");
+      }
+    }
+  }
 }
 
 if (s) {
   checkMeta("salud", s.meta);
   checkNotice("salud.notices.guarantee180", s.notices?.guarantee180);
-  if (!isObj(s.cases) || Object.keys(s.cases).length !== 8) errors.push("salud: deben ser 8 casos");
+  if (!isObj(s.cases) || Object.keys(s.cases).length !== EXPECTED.cases) errors.push(`salud: deben ser ${EXPECTED.cases} casos`);
   for (const [id, v] of Object.entries(s.cases ?? {})) {
     if (!isObj(v) || !["consulta", "prueba", "cirugia"].includes(v.type) || !isText(v.name) || typeof v.guarantee180 !== "boolean")
       errors.push(`salud.cases.${id}: estructura inválida`);
   }
-  if (!isObj(s.hospitals) || Object.keys(s.hospitals).length !== 12) errors.push("salud: deben ser 12 hospitales");
+  if (!isObj(s.hospitals) || Object.keys(s.hospitals).length !== EXPECTED.hospitals) errors.push(`salud: deben ser ${EXPECTED.hospitals} hospitales`);
   for (const [id, v] of Object.entries(s.hospitals ?? {})) {
     if (!isObj(v) || !isText(v.name) || typeof v.travelVerified !== "boolean") errors.push(`salud.hospitals.${id}: estructura inválida`);
   }
@@ -266,6 +292,17 @@ if (c) {
       errors.push("cuidados.corridors: fila inválida");
     if (isObj(t?.origins) && row?.[0] && !t.origins[row[0]]) errors.push(`cuidados.corridors: origen desconocido ${row[0]}`);
     if (isObj(t?.origins) && row?.[1] && !t.origins[row[1]]) errors.push(`cuidados.corridors: destino desconocido ${row[1]}`);
+  }
+  if (!isObj(c.nearbyTowns)) errors.push("cuidados: falta nearbyTowns");
+  else {
+    const centerTowns = new Set((c.centers ?? []).map((x) => x?.town).filter(isText));
+    for (const [originId, towns] of Object.entries(c.nearbyTowns)) {
+      if (!Array.isArray(towns) || !towns.length || !towns.every(isText)) { errors.push(`cuidados.nearbyTowns.${originId}: lista de pueblos inválida`); continue; }
+      if (isObj(t?.origins) && !t.origins[originId]) errors.push(`cuidados.nearbyTowns.${originId}: origen desconocido`);
+      for (const town of towns) if (!centerTowns.has(town)) errors.push(`cuidados.nearbyTowns.${originId}: ${town} sin centros en cuidados.centers`);
+    }
+    if (isObj(t?.origins)) for (const originId of Object.keys(t.origins))
+      if (!Array.isArray(c.nearbyTowns[originId])) errors.push(`cuidados.nearbyTowns: falta el origen ${originId}`);
   }
 }
 

@@ -14,10 +14,9 @@ const v = spawnSync(process.execPath, [path.join(root, "scripts/validate.mjs")],
 if (v.status !== 0) { console.error(v.stderr || v.stdout); process.exit(1); }
 
 await rm(out, { recursive: true, force: true });
-await mkdir(path.join(out, "src"), { recursive: true });
 await mkdir(path.join(out, "data"), { recursive: true });
 await cp(path.join(root, "public"), out, { recursive: true });
-await cp(path.join(root, "src/calc.mjs"), path.join(out, "src/calc.mjs"));
+await cp(path.join(root, "src"), path.join(out, "src"), { recursive: true });
 await cp(path.join(root, "data/current"), path.join(out, "data/current"), { recursive: true });
 await cp(path.join(root, "data/current/manifest.json"), path.join(out, "data/manifest.json"));
 await writeFile(path.join(out, ".nojekyll"), "");

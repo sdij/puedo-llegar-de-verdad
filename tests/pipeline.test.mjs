@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { access, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -335,10 +335,67 @@ test("promoción ignora el manifest candidato, no copia otras capas y registra s
   });
   assert.equal(report.outcome, "promoted");
   const manifest = JSON.parse(await readFile(path.join(rootDir, "data/current/manifest.json"), "utf8"));
-  assert.equal(manifest.version, "2026-12-22");
+  assert.equal(manifest.version, "2026-12-22.2");
   assert.equal(manifest.layers.salud.source, originalManifest.layers.salud.source);
   assert.equal(manifest.layers.transporte.source, originalManifest.layers.transporte.source);
   const transporte = JSON.parse(await readFile(path.join(rootDir, "data/current/transporte.json"), "utf8"));
   assert.deepEqual(transporte, originalTransporte);
   await assert.rejects(access(path.join(rootDir, "data/current/archivo-extra.txt")));
+});
+
+test("fallo parcial no pierde cambios: baseline intacto en lo que cambió y el cambio se re-detecta entero", async () => {
+  const rootDir = await makeRoot();
+  await writeFile(path.join(rootDir, "data/state.json"), JSON.stringify(await baselineState("salud", "v1"), null, 2));
+  const config = JSON.parse(await readFile(path.join(rootDir, "config/sources.json"), "utf8"));
+  const brokenUrl = config.sources.find((s) => s.layer === "salud").url;
+  const fetch = async (url) => url === brokenUrl
+    ? new Response("error", { status: 500 })
+    : new Response(Buffer.from(`v2:${url}`), { status: 200 });
+  const report = await runUpdate({ root: rootDir, layer: "salud", fetchImpl: fetch, validatorPath, now: "2026-12-22T00:00:00.000Z" });
+  assert.equal(report.outcome, "source-failure");
+  assert.equal(report.changes.length, 0);
+  const state = JSON.parse(await readFile(path.join(rootDir, "data/state.json"), "utf8"));
+  const baseline = await baselineState("salud", "v1");
+  for (const [url, prev] of Object.entries(baseline.sources)) {
+    assert.equal(state.sources[url].sha256, prev.sha256, "con cobertura incompleta no se avanza el hash de lo que cambió");
+    assert.equal(state.sources[url].checkedAt, url === brokenUrl ? prev.checkedAt : "2026-12-22T00:00:00.000Z");
+  }
+  // Cuando la fuente caída vuelve, el cambio pendiente se detecta completo.
+  const second = await runUpdate({ root: rootDir, layer: "salud", fetchImpl: fakeFetch("v2"), validatorPath, now: "2026-12-22T01:00:00.000Z" });
+  assert.equal(second.outcome, "quarantine");
+  assert.equal(second.changes.filter((c) => c.from).length, 4);
+});
+
+test("dos promociones el mismo día numeran la versión y al día siguiente reinicia", async () => {
+  const rootDir = await makeRoot();
+  await writeFile(path.join(rootDir, "data/state.json"), JSON.stringify(await baselineState("cuidados", "v1"), null, 2));
+  const candidate1 = await makeCandidate("cuidados", (c) => { c.waitingLists[0].people += 1; });
+  const first = await runUpdate({ root: rootDir, layer: "cuidados", candidateDir: candidate1, fetchImpl: fakeFetch("v1"), validatorPath, now: "2026-12-22T00:00:00.000Z" });
+  assert.equal(first.outcome, "promoted");
+  let manifest = JSON.parse(await readFile(path.join(rootDir, "data/current/manifest.json"), "utf8"));
+  assert.equal(manifest.version, "2026-12-22.2");
+  const candidate2 = await makeCandidate("cuidados", (c) => { c.waitingLists[0].people += 2; });
+  const second = await runUpdate({ root: rootDir, layer: "cuidados", candidateDir: candidate2, fetchImpl: fakeFetch("v1"), validatorPath, now: "2026-12-22T06:00:00.000Z" });
+  assert.equal(second.outcome, "promoted");
+  manifest = JSON.parse(await readFile(path.join(rootDir, "data/current/manifest.json"), "utf8"));
+  assert.equal(manifest.version, "2026-12-22.3");
+  const candidate3 = await makeCandidate("cuidados", (c) => { c.waitingLists[0].people += 3; });
+  const third = await runUpdate({ root: rootDir, layer: "cuidados", candidateDir: candidate3, fetchImpl: fakeFetch("v1"), validatorPath, now: "2026-12-23T00:00:00.000Z" });
+  assert.equal(third.outcome, "promoted");
+  manifest = JSON.parse(await readFile(path.join(rootDir, "data/current/manifest.json"), "utf8"));
+  assert.equal(manifest.version, "2026-12-23");
+});
+
+test("recupera data/current desde current.old si una promoción murió a medias", async () => {
+  const rootDir = await makeRoot();
+  await writeFile(path.join(rootDir, "data/state.json"), JSON.stringify(await baselineState("salud", "v1"), null, 2));
+  const current = path.join(rootDir, "data/current");
+  const old = path.join(rootDir, "data/current.old");
+  await rename(current, old);
+  const report = await runUpdate({ root: rootDir, layer: "salud", fetchImpl: fakeFetch("v1"), validatorPath, now: "2026-12-22T00:00:00.000Z" });
+  assert.equal(report.recovered, true);
+  assert.ok(report.outcome);
+  const manifest = JSON.parse(await readFile(path.join(rootDir, "data/current/manifest.json"), "utf8"));
+  assert.equal(manifest.status, "ok");
+  await assert.rejects(access(old));
 });

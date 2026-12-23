@@ -1,4 +1,5 @@
 import { planTransport, rankHealth, carePlan } from "./src/calc.mjs";
+import { SHARE_FIELDS, buildShareParams, applyShareParams } from "./src/share.mjs";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (value) => {
@@ -33,22 +34,15 @@ const VERDICT_LABELS = { "llegas-y-vuelves": "Llegas y vuelves", "ida-verificada
   "sin-vuelta": "Llegas; sin vuelta verificada", "no-llegas": "No llegas con el margen pedido", "por-verificar": "Por verificar" };
 
 // --- Enlace compartible (parámetros en el hash, nunca en el servidor) ---
-const SHARE_FIELDS = [["o", "t-origin"], ["d", "t-dest"], ["day", "t-day"], ["season", "t-season"], ["t", "t-time"], ["dur", "t-dur"], ["m", "t-margin"]];
-
 function syncHashFromControls() {
-  const params = new URLSearchParams();
-  for (const [key, id] of SHARE_FIELDS) params.set(key, $(id).value);
-  history.replaceState(null, "", `#${params.toString()}`);
+  const values = Object.fromEntries(SHARE_FIELDS.map(([, id]) => [id, $(id).value]));
+  history.replaceState(null, "", `#${buildShareParams(values).toString()}`);
 }
 
 function applyControlsFromHash() {
   const params = new URLSearchParams(location.hash.slice(1));
   if (![...params.keys()].length) return false;
-  for (const [key, id] of SHARE_FIELDS) {
-    const value = params.get(key);
-    const el = $(id);
-    if (value && [...el.options].some((o) => o.value === value)) el.value = value;
-  }
+  applyShareParams(params, (id) => $(id));
   return true;
 }
 
@@ -237,7 +231,7 @@ $("c-go").addEventListener("click", () => {
   }
 });
 
-const boot = Promise.all([load(), Promise.resolve(applyControlsFromHash())]).then(([, hasHash]) => {
+const boot = Promise.all([load(), Promise.resolve().then(() => applyControlsFromHash())]).then(([, hasHash]) => {
   if (hasHash) $("t-go").click();
 }).catch(() => {
   $("freshness").textContent = "No se pudieron cargar los datos. Inténtalo de nuevo.";

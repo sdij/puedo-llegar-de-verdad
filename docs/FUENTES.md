@@ -37,6 +37,21 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
 - Un cambio en las fuentes marcadas `normative` fuerza cuarentena aunque el
   candidato solo modifique listas. Nunca se autoaplican cambios normativos.
 
+## Ajustables del motor (curados a mano, no extraídos)
+
+- `transporte.json > defaults`: tiempos de trayecto (p. ej. el tramo
+  Moncloa↔Cerceda de la 672/672A), plantillas de estimación para rutas sin
+  expedición verificada y ventana de preferencia de directos.
+- `cuidados.json > nearbyTowns`: pueblos cercanos por origen para filtrar
+  centros; todo pueblo listado debe tener centros en `cuidados.centers`.
+- `config/coverage.json`: cuántos orígenes, casos y hospitales debe tener
+  cada capa; lo verifica `scripts/validate.mjs`.
+
+No forman parte de las fuentes oficiales: se editan a mano y quedan cubiertos
+por la validación. En Cuidados no están entre las rutas promocionables, así
+que un candidato que los toque va a cuarentena; en Transporte toda promoción
+ya exige revisión humana.
+
 ## Atribución
 
 Citar siempre organismo, fecha de corte y enlace a la fuente (la UI lo muestra

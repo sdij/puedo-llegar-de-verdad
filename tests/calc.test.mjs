@@ -126,6 +126,33 @@ test("rankHealth y planTransport exponen la confianza del viaje", () => {
   assert.equal(planTransport(data, { origin: "guadarrama", destination: "fjd", arriveBy: "10:00" }).travelConfidence, "estimado");
 });
 
+test("carePlan filtra centros con nearbyTowns de los datos, no con código", () => {
+  const without = structuredClone(data);
+  delete without.cuidados.nearbyTowns.guadarrama;
+  const r = carePlan(without, { origin: "guadarrama", phase: "sin-solicitar" });
+  assert.equal(r.centers.length, 0);
+  const withAll = carePlan(data, { origin: "guadarrama", phase: "sin-solicitar" });
+  assert.ok(withAll.centers.length > 0);
+});
+
+test("moncloaCercedaRideMin de los datos gobierna los tiempos de trayecto", () => {
+  const mutated = structuredClone(data);
+  mutated.transporte.defaults.moncloaCercedaRideMin += 10;
+  const r = planTransport(mutated, { origin: "cerceda", destination: "fjd", arriveBy: "09:00" });
+  assert.equal(r.recommended.dep, "7:28");
+  assert.equal(r.recommended.arr, "8:43");
+});
+
+test("unverifiedOneWayMin de los datos gobierna la estimación sin rutas verificadas", () => {
+  const without = structuredClone(data);
+  delete without.transporte.gatewayTravel.guadarrama;
+  const base = planTransport(without, { origin: "guadarrama", destination: "fjd", arriveBy: "10:00" });
+  assert.equal(base.oneWayMin, 150);
+  without.transporte.defaults.unverifiedOneWayMin = 200;
+  const mutated = planTransport(without, { origin: "guadarrama", destination: "fjd", arriveBy: "10:00" });
+  assert.equal(mutated.oneWayMin, 200);
+});
+
 test("fmt, parseTime y dur validan y normalizan horas", () => {
   assert.equal(parseTime("09:05"), 545);
   assert.equal(parseTime("7:28"), 448);
