@@ -16,6 +16,14 @@ async function makeRoot() {
   await cp(path.join(root, "config"), path.join(dir, "config"), { recursive: true });
   await cp(path.join(root, "data"), path.join(dir, "data"), { recursive: true });
   await rm(path.join(dir, "data/quarantine"), { recursive: true, force: true });
+  const manifestPath = path.join(dir, "data/current/manifest.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  manifest.status = "ok";
+  for (const layer of Object.values(manifest.layers)) {
+    layer.stale = false;
+    delete layer.staleReason;
+  }
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
   return dir;
 }
 
