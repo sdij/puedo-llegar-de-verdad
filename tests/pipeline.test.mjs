@@ -65,6 +65,25 @@ async function baselineState(layer, version = "v1") {
   return { updatedAt: "2026-12-21T00:00:00.000Z", sources };
 }
 
+async function fullBaselineState(layer, version = "v1") {
+  const config = JSON.parse(await readFile(path.join(root, "config/sources.json"), "utf8"));
+  const sources = {};
+  for (const src of config.sources.filter((s) => s.layer === layer)) {
+    if (src.urlTemplate) {
+      const transporte = JSON.parse(await readFile(path.join(root, "data/current/transporte.json"), "utf8"));
+      for (const pdf of transporte.pdfSources ?? []) {
+        const body = Buffer.from(`${version}:${pdf.url}`);
+        sources[pdf.url] = { sha256: createHash("sha256").update(body).digest("hex"), etag: `"${version}"`, size: body.length, checkedAt: "2026-12-21T00:00:00.000Z" };
+      }
+    }
+    for (const url of [src.url, ...(src.also ?? [])].filter(Boolean)) {
+      const body = Buffer.from(`${version}:${url}`);
+      sources[url] = { sha256: createHash("sha256").update(body).digest("hex"), etag: `"${version}"`, size: body.length, checkedAt: "2026-12-21T00:00:00.000Z" };
+    }
+  }
+  return { updatedAt: "2026-12-21T00:00:00.000Z", sources };
+}
+
 async function snapshot(rootDir) {
   const files = ["data/state.json", "data/changelog.json", "data/current/manifest.json", "data/current/transporte.json", "data/current/salud.json", "data/current/cuidados.json"];
   return Object.fromEntries(await Promise.all(files.map(async (f) => [f, await readFile(path.join(rootDir, f), "utf8")])));
@@ -392,6 +411,36 @@ test("fallo parcial no pierde cambios: baseline intacto en lo que cambió y el c
   const second = await runUpdate({ root: rootDir, layer: "salud", fetchImpl: fakeFetch("v2"), validatorPath, now: "2026-12-22T01:00:00.000Z" });
   assert.equal(second.outcome, "quarantine");
   assert.equal(second.changes.filter((c) => c.from).length, (await layerUrls(rootDir, "salud")).length);
+});
+
+test("una reedición conocida (hash alternativo) no es cambio y no mueve el baseline", async () => {
+  const rootDir = await makeRoot();
+  const configPath = path.join(rootDir, "config/sources.json");
+  const config = JSON.parse(await readFile(configPath, "utf8"));
+  const crtm = config.sources.find((s) => s.id === "crtm-pdfs");
+  const transporte = JSON.parse(await readFile(path.join(rootDir, "data/current/transporte.json"), "utf8"));
+  const pdf = transporte.pdfSources.find((p) => p.id === "8224H1");
+  // El hash real de la reedición no es precalculable en el test: se inyecta
+  // uno sintético con la misma mecánica que usa la configuración real.
+  const altBody = Buffer.from(`alt:${pdf.url}`);
+  crtm.alternateSha256 = { "8224H1": [createHash("sha256").update(altBody).digest("hex")] };
+  await writeFile(configPath, JSON.stringify(config, null, 2));
+  const baseline = await fullBaselineState("transporte", "v1");
+  await writeFile(path.join(rootDir, "data/state.json"), JSON.stringify(baseline, null, 2));
+
+  const alternateFetch = async (url) => new Response(Buffer.from(`${url === pdf.url ? "alt" : "v1"}:${url}`), { status: 200, headers: { etag: '"alt"' } });
+  const report = await runUpdate({ root: rootDir, layer: "transporte", fetchImpl: alternateFetch, validatorPath, now: "2026-12-22T00:00:00.000Z" });
+  assert.equal(report.outcome, "no-change");
+  assert.equal(report.changes.length, 0);
+
+  // Un hash que no es ni canónico ni alternativo sí es un cambio real, y la
+  // cuarentena no avanza el baseline.
+  const thirdFetch = async (url) => new Response(Buffer.from(`${url === pdf.url ? "v3" : "v1"}:${url}`), { status: 200, headers: { etag: '"v3"' } });
+  const third = await runUpdate({ root: rootDir, layer: "transporte", fetchImpl: thirdFetch, validatorPath, now: "2026-12-22T01:00:00.000Z" });
+  assert.equal(third.outcome, "quarantine");
+  assert.equal(third.changes.filter((c) => c.from).length, 1);
+  const state = JSON.parse(await readFile(path.join(rootDir, "data/state.json"), "utf8"));
+  assert.equal(state.sources[pdf.url].sha256, baseline.sources[pdf.url].sha256);
 });
 
 test("dos promociones el mismo día numeran la versión y al día siguiente reinicia", async () => {

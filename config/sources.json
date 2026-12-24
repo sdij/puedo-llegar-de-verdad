@@ -30,7 +30,11 @@
       "cadence": "daily",
       "kind": "detector",
       "urlTemplate": "https://www.crtm.es/datos_lineas/horarios/{id}.pdf",
-      "notes": "Hashes iniciales en data/current/transporte.json > pdfSources (18 PDF verificados el 21-12-2026). El resto de líneas se detecta por la página de datos abiertos."
+      "alternateSha256": {
+        "8224H1": ["3f142f6f8c51f5da12fa921ea698568ba7d8594dfda6d25eabd8429d592646eb"],
+        "8224H2": ["190efbf46a49654955418534e2c9067dda5df5b2d9dc97f82506e81386cffb5a"]
+      },
+      "notes": "Hashes iniciales en data/current/transporte.json > pdfSources (18 PDF verificados el 21-12-2026). El resto de líneas se detecta por la página de datos abiertos. El CDN de CRTM sirve alternando dos reediciones del cartel de la 224 (2-ago y 25-ago, vigente desde el 01/09/26) con el mismo servicio: alternateSha256 declara el hash de la reedición no canónica para que el ciclo entre nodos no dispare cuarentenas falsas; un tercer hash sí se detecta como cambio."
     },
     {
       "id": "salud-listas",

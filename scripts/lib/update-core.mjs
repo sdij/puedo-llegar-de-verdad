@@ -135,6 +135,7 @@ export async function runUpdate({
   let manifest = await readJson(manifestPath);
   const transportePath = path.join(root, "data/current/transporte.json");
   const transporte = existsSync(transportePath) ? await readJson(transportePath) : null;
+  const pdfIdByUrl = new Map((transporte?.pdfSources ?? []).map((pdf) => [pdf.url, pdf.id]));
 
   const report = {
     layer,
@@ -190,6 +191,16 @@ export async function runUpdate({
     }
     const hash = createHash("sha256").update(semanticPayload(item.buf, item.contentType)).digest("hex");
     const prev = item.prev;
+    // Algunas fuentes alternan reediciones equivalentes del mismo contenido
+    // (p. ej. el CDN de CRTM sirve dos versiones del cartel de la 224). Un
+    // hash declarado en alternateSha256 no es un cambio y no mueve el baseline
+    // canónico; cualquier otro hash sí se detecta.
+    const knownAlternate = prev && prev.sha256 !== hash
+      && item.src.alternateSha256?.[pdfIdByUrl.get(item.url)]?.includes(hash);
+    if (knownAlternate) {
+      state.sources[item.url] = { ...prev, etag: item.etag ?? prev.etag ?? null, checkedAt: now };
+      continue;
+    }
     const changed = prev && prev.sha256 !== hash;
     if (changed && !completeCoverage) {
       state.sources[item.url] = { ...prev, checkedAt: now };

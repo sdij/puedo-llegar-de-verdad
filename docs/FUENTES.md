@@ -10,6 +10,8 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
   (licencia personalizada: https://www.crtm.es/licencia-de-uso)
 - Horarios PDF por línea: `https://www.crtm.es/datos_lineas/horarios/{id}.pdf`;
   18 PDF con SHA-256 y tamaño en `data/current/transporte.json > pdfSources`.
+  Reediciones alternativas del mismo contenido se declaran en
+  `config/sources.json > crtm-pdfs.alternateSha256` (ver «PDF pendientes»).
 - Limitación conocida: el GTFS es parcial (sin viajes completos 720/724 y con
   mezcla de tipos de día en la 672). Por eso el pipeline detecta cambios pero
   no regenera horarios sin extracción y validación de cobertura.
@@ -25,13 +27,20 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
   `19:19` literal y un `15:45` duplicado (se conserva el primero y se
   deduplica el segundo); el esquema no distingue fin de semana de agosto, así
   que 653 usa la rejilla general de septiembre-julio para sábado/domingo.
-- PDF pendientes de revisión: 8224H1/H2 usan reglas de frecuencia y días
-  lectivos/no lectivos, difíciles de mapear al esquema actual; 224H1/H2
-  (fuera de `pdfSources`) también tiene reglas de frecuencia y lectivos
-  pendientes de revisión humana. El
-  `8224H1.pdf` local del 22-12-2026 estaba obsoleto (270955 bytes); la
-  descarga oficial fresca (259203 bytes, SHA-256 `3f142f6f…`) coincide con
-  `pdfSources`, así que no hay cambio de datos.
+- PDF pendientes de revisión: 8224H1/H2 (línea 224, fuera del área de la
+  beta) usan reglas de frecuencia y días lectivos/no lectivos, difíciles de
+  mapear al esquema actual; 224H1/H2 (fuera de `pdfSources`) también tiene
+  reglas de frecuencia y lectivos pendientes de revisión humana.
+- Cartel 224 con doble reedición (revisado el 23-12-2026): el CDN de CRTM
+  sirve de forma alternante el cartel del 2-ago (`8224H1` `dffa261a…`,
+  270955 B; `8224H2` `b66ee983…`, 406309 B, «vigente desde el 03/08/26») y el
+  del 25-ago (`3f142f6f…`, 259203 B; `190efbf4…`, 393635 B, «vigente desde el
+  01/09/26»). El servicio es idéntico; la reedición nueva retira las
+  anotaciones «bus-VAO» (nota «Servicios por el bus-VAO» y listas de salidas
+  de verano) y renombra «AVDA. CANILLEJAS» a «AVENIDA DE CANILLEJAS». Por eso
+  `pdfSources` fija el hash canónico (2-ago) y `alternateSha256` declara el de
+  la otra reedición: el ciclo entre nodos del CDN no dispara cuarentenas, pero
+  un tercer hash sí se detectaría como cambio real.
 - Cobertura del motor: `npm run coverage` resume corredores, tablas, fuentes
   PDF, escenarios verificados/parciales/estimados y PDFs pendientes; los
   recuentos esperados viven en `config/coverage.json`. Devuelve código 1 si

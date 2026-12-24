@@ -1,14 +1,13 @@
 {
   "version": "2026-12-23",
   "generatedAt": "2026-12-23",
-  "status": "stale",
+  "status": "ok",
   "layers": {
     "transporte": {
       "dataDate": "2026-12-21",
       "checkedOn": "23 de diciembre de 2026",
       "source": "CRTM, horarios PDF y GTFS de interurbanos",
-      "stale": true,
-      "staleReason": "Cambio detectado en la fuente oficial sin JSON candidato extraído: extracción asistida pendiente."
+      "stale": false
     },
     "salud": {
       "dataDate": "2026-11-30",
