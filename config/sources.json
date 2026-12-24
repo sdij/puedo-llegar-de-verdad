@@ -37,33 +37,26 @@
       "layer": "salud",
       "cadence": "weekly",
       "kind": "detector",
-      "url": "https://www.comunidad.madrid/salud/lista-espera-sanitaria",
+      "url": "https://datos.comunidad.madrid/dataset/5adfb9ef-7444-4347-9498-70f8115007b2/resource/04d8e513-d682-456e-a509-0020333f4f5a/download/lista-de-espera-quirurgica-por-hospitales.json",
       "also": [
-        "https://www.comunidad.madrid/salud/lista-espera-consultas-externas",
-        "https://www.comunidad.madrid/salud/lista-espera-pruebas-diagnosticas-terapeuticas",
-        "https://www.comunidad.madrid/salud/lista-espera-quirurgica"
+        "https://datos.comunidad.madrid/dataset/5c5d1dbc-502e-487b-a0c8-f0b890ee7ccc/resource/8fba2917-558b-47ae-a089-24e718ca54f3/download/lista-de-espera-quirurgica.json",
+        "https://datos.comunidad.madrid/dataset/7af26a0d-6885-4a9d-96c3-f758737eda7d/resource/b5531010-4a49-46ad-8c21-aa91db4b8f9e/download/lista-de-espera-consultas-externas.json",
+        "https://datos.comunidad.madrid/dataset/ee435f63-3e3b-4958-8980-401c74c6b659/resource/2ee8fd82-2952-4428-97d8-dfd18aa02694/download/lista-de-espera-de-pruebas-diagnosticasterapeuticas.json",
+        "https://datos.comunidad.madrid/dataset/17f7564c-c6ec-431e-87dd-d074bbebe38f/resource/5d14cc23-bd3c-4041-8509-66f87ec65ca8/download/lista-de-espera-para-consultas-externas-por-hospitales.json",
+        "https://datos.comunidad.madrid/dataset/821cbb6d-1307-4df0-b616-81dc179ad27c/resource/1f6401b2-8bbe-4b2d-b50f-bd9f6122270f/download/lista-de-espera-para-pruebas-diagnosticas-por-hospitales.json"
       ],
-      "notes": "Sin API estable localizada para el detalle por hospital/especialidad: detector de cambio + extracción asistida a JSON candidato."
+      "notes": "Datasets JSON mensuales del portal de datos abiertos (quirúrgica, consultas externas y pruebas, agregadas y por hospitales). Sustituyen a las páginas HTML de listas de espera, que rotan contenido entre peticiones y provocaban cuarentenas falsas. Extracción asistida a JSON candidato sigue siendo manual y validada."
     },
     {
       "id": "cuidados-listas",
       "layer": "cuidados",
       "cadence": "monthly",
       "kind": "detector",
-      "url": "https://www.comunidad.madrid/asuntos-sociales/lista-espera-servicios-prestaciones-atencion-dependencia",
-      "notes": "Listas: candidato validable si solo cambia waitingLists y metadatos; cuantías/copagos/plazos/derechos quedan en cuarentena."
-    },
-    {
-      "id": "cuidados-normativo",
-      "layer": "cuidados",
-      "cadence": "monthly",
-      "kind": "detector",
-      "url": "https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia",
+      "url": "https://datos.comunidad.madrid/dataset/e01de9fe-38a4-4786-8ff9-ee1c1dcc66e1/resource/481eb2aa-64a6-4760-aa48-cc88f593fd39/download/solicitudes-y-resoluciones-del-sistema-para-la-autonomia-y-atencion-a-la-dependencia.json",
       "also": [
-        "https://sede.comunidad.madrid/prestacion-social/reconocimiento-dependencia"
+        "https://datos.comunidad.madrid/dataset/1b965fe0-63ee-4c47-9725-12875093de2f/resource/49d6e839-1797-4dd0-932f-91770ea2a469/download/beneficiarios-y-prestaciones-del-sistema-para-la-autonomia-y-atencion-a-la-dependencia.json"
       ],
-      "normative": true,
-      "notes": "Guía práctica y trámite: cualquier cambio es normativo y requiere revisión humana; nunca se autoaplica."
+      "notes": "Datasets JSON del SAD (solicitudes/resoluciones y beneficiarios/prestaciones), fuente máquina estable más próxima a la dependencia. La página HTML de listas rota contenido entre peticiones y dejó de monitorizarse. Candidato validable si solo cambia waitingLists y metadatos; cuantías/copagos/plazos/derechos quedan en cuarentena."
     }
   ]
 }

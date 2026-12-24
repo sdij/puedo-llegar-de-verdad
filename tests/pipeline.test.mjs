@@ -70,6 +70,14 @@ async function snapshot(rootDir) {
   return Object.fromEntries(await Promise.all(files.map(async (f) => [f, await readFile(path.join(rootDir, f), "utf8")])));
 }
 
+async function layerUrls(rootDir, layer) {
+  const config = JSON.parse(await readFile(path.join(rootDir, "config/sources.json"), "utf8"));
+  return config.sources
+    .filter((s) => s.layer === layer)
+    .flatMap((s) => [s.url, ...(s.also ?? [])])
+    .filter(Boolean);
+}
+
 test("validación acepta los datos actuales", () => {
   const r = spawnSync(process.execPath, ["scripts/validate.mjs"], { cwd: root, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
@@ -145,13 +153,14 @@ test("peticiones condicionales: envía If-None-Match y 304 no es cambio ni fallo
   assert.equal(report.outcome, "no-change");
   assert.equal(report.changes.length, 0);
   assert.equal(report.failures.length, 0);
-  assert.ok(seen.length === 4);
+  assert.ok(seen.length === (await layerUrls(rootDir, "salud")).length);
   assert.ok(seen.every((h) => h["if-none-match"] === '"v1"'));
   assert.deepEqual(await snapshot(rootDir), before);
 });
 
 test("HTML con solo cambios de script no se considera cambio; el texto visible sí", async () => {
   const rootDir = await makeRoot();
+  const urlCount = (await layerUrls(rootDir, "salud")).length;
   const htmlFetch = (body) => async (url) => new Response(body(url), {
     status: 200,
     headers: { "content-type": "text/html; charset=utf-8", etag: '"h1"' },
@@ -175,7 +184,7 @@ test("HTML con solo cambios de script no se considera cambio; el texto visible s
     validatorPath, now: "2026-12-22T02:00:00.000Z",
   });
   assert.equal(changed.outcome, "quarantine");
-  assert.equal(changed.changes.length, 4);
+  assert.equal(changed.changes.length, urlCount);
 });
 
 test("con cobertura incompleta no se comparan cambios parciales", async () => {
@@ -198,7 +207,7 @@ test("first-check persiste baseline y no-change no modifica datos", async () => 
   const first = await runUpdate({ root: rootDir, layer: "salud", fetchImpl: fakeFetch("v1"), validatorPath, now: "2026-12-22T00:00:00.000Z" });
   assert.equal(first.outcome, "first-check");
   const state = JSON.parse(await readFile(path.join(rootDir, "data/state.json"), "utf8"));
-  assert.equal(Object.keys(state.sources).length, 4);
+  assert.equal(Object.keys(state.sources).length, (await layerUrls(rootDir, "salud")).length);
 
   const before = await snapshot(rootDir);
   const second = await runUpdate({ root: rootDir, layer: "salud", fetchImpl: fakeFetch("v1"), validatorPath, now: "2026-12-22T01:00:00.000Z" });
@@ -291,10 +300,18 @@ test("Cuidados pone en cuarentena cambios en cuantías y otros campos no promoci
 
 test("fuente normativa cambiada queda en cuarentena aunque el candidato solo cambie listas", async () => {
   const rootDir = await makeRoot();
-  await writeFile(path.join(rootDir, "data/state.json"), JSON.stringify(await baselineState("cuidados", "v1"), null, 2));
+  // El config real ya no monitoriza páginas normativas (rotan contenido), así
+  // que se inyecta una fuente normativa sintética para probar la compuerta.
+  const configPath = path.join(rootDir, "config/sources.json");
+  const config = JSON.parse(await readFile(configPath, "utf8"));
+  const normativeUrl = "https://example.com/normativa-dependencia";
+  config.sources.push({ id: "cuidados-normativo", layer: "cuidados", cadence: "monthly", kind: "detector", url: normativeUrl, normative: true });
+  await writeFile(configPath, JSON.stringify(config, null, 2));
+  const baseline = await baselineState("cuidados", "v1");
+  const normativeBody = Buffer.from(`v1:${normativeUrl}`);
+  baseline.sources[normativeUrl] = { sha256: createHash("sha256").update(normativeBody).digest("hex"), etag: '"v1"', size: normativeBody.length, checkedAt: "2026-12-21T00:00:00.000Z" };
+  await writeFile(path.join(rootDir, "data/state.json"), JSON.stringify(baseline, null, 2));
   const candidate = await makeCandidate("cuidados", (c) => { c.waitingLists[0].people += 1; });
-  const config = JSON.parse(await readFile(path.join(rootDir, "config/sources.json"), "utf8"));
-  const normativeUrl = config.sources.find((s) => s.layer === "cuidados" && s.normative).url;
   const fetch = async (url) => new Response(Buffer.from(`${url === normativeUrl ? "v2" : "v1"}:${url}`), { status: 200 });
   const report = await runUpdate({
     root: rootDir, layer: "cuidados", candidateDir: candidate,
@@ -374,7 +391,7 @@ test("fallo parcial no pierde cambios: baseline intacto en lo que cambió y el c
   // Cuando la fuente caída vuelve, el cambio pendiente se detecta completo.
   const second = await runUpdate({ root: rootDir, layer: "salud", fetchImpl: fakeFetch("v2"), validatorPath, now: "2026-12-22T01:00:00.000Z" });
   assert.equal(second.outcome, "quarantine");
-  assert.equal(second.changes.filter((c) => c.from).length, 4);
+  assert.equal(second.changes.filter((c) => c.from).length, (await layerUrls(rootDir, "salud")).length);
 });
 
 test("dos promociones el mismo día numeran la versión y al día siguiente reinicia", async () => {

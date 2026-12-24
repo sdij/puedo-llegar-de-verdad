@@ -1,7 +1,7 @@
 # Fuentes oficiales y licencias
 
 Configuración máquina en `config/sources.json`. URLs verificadas el
-21-12-2026 contra la beta exportada y los portales oficiales.
+23-12-2026 contra la beta exportada y los portales oficiales.
 
 ## Transporte — CRTM (diario)
 
@@ -39,20 +39,40 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
 
 ## Salud — Comunidad de Madrid / SERMAS (semanal)
 
-- https://www.comunidad.madrid/salud/lista-espera-sanitaria
-- https://www.comunidad.madrid/salud/lista-espera-consultas-externas
-- https://www.comunidad.madrid/salud/lista-espera-pruebas-diagnosticas-terapeuticas
-- https://www.comunidad.madrid/salud/lista-espera-quirurgica
-- Corte de los datos actuales: noviembre de 2026. Sin API estable localizada
-  para demora por hospital y caso: detector de cambio + extracción asistida a
-  JSON candidato validado antes de promover.
+- Detector (`salud-listas`): seis datasets JSON mensuales del portal de datos
+  abiertos (quirúrgica, consultas externas y pruebas diagnósticas/terapéuticas,
+  agregadas y por hospitales), p. ej.
+  https://datos.comunidad.madrid/dataset/5adfb9ef-7444-4347-9498-70f8115007b2/resource/04d8e513-d682-456e-a509-0020333f4f5a/download/lista-de-espera-quirurgica-por-hospitales.json
+  (lista completa en `config/sources.json`; verificados 200 y hash estable el
+  23-12-2026).
+- Las páginas HTML de listas de espera
+  (https://www.comunidad.madrid/salud/lista-espera-sanitaria y similares)
+  **dejaron de monitorizarse**: rotan contenido entre peticiones (2 versiones
+  en 6 descargas consecutivas) y provocaban cuarentenas falsas. Siguen siendo
+  la referencia humana y la fuente del dato ya extraído.
+- Corte de los datos actuales: noviembre de 2026. La extracción a JSON
+  candidato sigue siendo manual y se valida antes de promover.
 
 ## Cuidados — Comunidad de Madrid, dependencia (mensual)
 
-- Listas (`cuidados-listas`): https://www.comunidad.madrid/asuntos-sociales/lista-espera-servicios-prestaciones-atencion-dependencia
-  (corte actual: 30 de noviembre de 2026)
-- Guía práctica (`cuidados-normativo`, normativa): https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia
-- Trámite (`cuidados-normativo`, normativa): https://sede.comunidad.madrid/prestacion-social/reconocimiento-dependencia
+- Detector (`cuidados-listas`): datasets JSON del SAD en el portal de datos
+  abiertos, la fuente máquina estable más próxima (solicitudes/resoluciones y
+  beneficiarios/prestaciones), p. ej.
+  https://datos.comunidad.madrid/dataset/e01de9fe-38a4-4786-8ff9-ee1c1dcc66e1/resource/481eb2aa-64a6-4760-aa48-cc88f593fd39/download/solicitudes-y-resoluciones-del-sistema-para-la-autonomia-y-atencion-a-la-dependencia.json
+  (ambas URLs en `config/sources.json`; verificadas 200 y hash estable el
+  23-12-2026).
+- La página de listas
+  (https://www.comunidad.madrid/asuntos-sociales/lista-espera-servicios-prestaciones-atencion-dependencia,
+  corte actual del dato: 30 de noviembre de 2026) **dejó de monitorizarse**
+  por el mismo motivo: rota contenido entre peticiones.
+- Guía práctica (https://www.comunidad.madrid/asuntos-sociales/guia-practica-dependencia)
+  y trámite (https://sede.comunidad.madrid/prestacion-social/reconocimiento-dependencia):
+  **sin detector automático**. Son HTML que rotan contenido entre peticiones y
+  entre horas, así que el hash no distingue ruido de cambio normativo; la
+  revisión de cuantías/copagos/plazos/derechos es manual. La protección
+  normativa sigue garantizada por la política de promoción: un candidato que
+  toque esos campos nunca se autoaplica (compuerta `normative` probada en
+  tests con una fuente sintética).
 - Registro de centros de atención social (datos abiertos, CC BY 4.0):
   https://datos.comunidad.madrid/dataset/atencion_social_registro_centros
   (CSV/JSON actualizado el 15-12-2026; consultado el 23-12-2026). Los
@@ -69,6 +89,9 @@ Configuración máquina en `config/sources.json`. URLs verificadas el
   derechos, corredores o centros queda en cuarentena para revisión humana.
 - Un cambio en las fuentes marcadas `normative` fuerza cuarentena aunque el
   candidato solo modifique listas. Nunca se autoaplican cambios normativos.
+  Desde el 23-12-2026 ninguna fuente real lleva esa marca (las páginas HTML
+  normativas rotaban contenido); la compuerta se mantiene en el pipeline y se
+  cubre con una fuente sintética en los tests.
 
 ## Ajustables del motor (curados a mano, no extraídos)
 
